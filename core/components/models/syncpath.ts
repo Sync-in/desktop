@@ -20,6 +20,8 @@ export class SyncPath {
   enabled: boolean
   firstSync = true
   lastSync: Date = null
+  localSize: number | null = null
+  remoteSize: number | null = null
   lastErrors: SyncTransfer[] = []
   mainError: string = null
   timestamp = 0
@@ -39,6 +41,8 @@ export class SyncPath {
     this.ignoreDelete = data.ignoreDelete === true
     this.enabled = data.enabled == null ? true : data.enabled
     this.lastSync = data.lastSync || this.lastSync
+    this.localSize = Number.isSafeInteger(data.localSize) && data.localSize >= 0 ? data.localSize : null
+    this.remoteSize = Number.isSafeInteger(data.remoteSize) && data.remoteSize >= 0 ? data.remoteSize : null
     this.lastErrors = data.lastErrors || this.lastErrors
     this.mainError = data.mainError || this.mainError
     this.timestamp = data.timestamp || this.timestamp
@@ -70,6 +74,8 @@ export class SyncPath {
       diffMode: this.diffMode,
       conflictMode: this.conflictMode,
       lastSync: this.lastSync,
+      localSize: this.localSize,
+      remoteSize: this.remoteSize,
       lastErrors: this.lastErrors,
       mainError: this.mainError
     }
@@ -175,6 +181,16 @@ export class SyncPath {
 
   updateLastSync() {
     this.lastSync = new Date()
+  }
+
+  updateSizes(localSize: number, remoteSize: number): boolean {
+    if (!Number.isSafeInteger(localSize) || localSize < 0 || !Number.isSafeInteger(remoteSize) || remoteSize < 0) {
+      throw new Error('Invalid sync path sizes')
+    }
+    const changed = this.localSize !== localSize || this.remoteSize !== remoteSize
+    this.localSize = localSize
+    this.remoteSize = remoteSize
+    return changed
   }
 
   settingsList() {

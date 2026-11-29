@@ -10,6 +10,7 @@ import { CORE, coreEvents } from './handlers/events'
 import { getLogger } from './handlers/loggers'
 import { SyncInstance } from './models/sync'
 import { SyncStatus } from './interfaces/sync-status.interface'
+import { SIDE } from './constants/handlers'
 
 export class SyncManager {
   private readonly server: Server
@@ -53,14 +54,22 @@ export class SyncManager {
       await parser.run()
       const diffParser = new DiffParser(syncPath, parser)
       if (reportOnly) {
+        const localSize = parser.getSize(SIDE.LOCAL)
+        const remoteSize = parser.getSize(SIDE.REMOTE)
         const report = new Report(diffParser, logger, this.appEvents)
         syncInstance.instance = report
         await report.run()
+        if (!report.wasAborted) {
+          this.updateSizes(syncPath, localSize, remoteSize)
+        }
       } else {
         const sync = new Sync(req, diffParser, logger, this.appEvents)
         syncInstance.instance = sync
         await sync.run()
         await parser.saveSnapshots(sync.wasAborted)
+        if (!sync.wasAborted && !syncPath.lastErrors.length) {
+          this.updateSizes(syncPath, parser.getSize(SIDE.LOCAL), parser.getSize(SIDE.REMOTE))
+        }
       }
     } catch (e) {
       logger.error(e)
@@ -77,6 +86,8 @@ export class SyncManager {
         state: false,
         reportOnly: reportOnly,
         mainError: syncPath.mainError,
+        localSize: syncPath.localSize,
+        remoteSize: syncPath.remoteSize,
         lastErrors: syncPath.lastErrors
       })
     }
@@ -109,5 +120,11 @@ export class SyncManager {
 
   private sendSyncEvent(params: SyncStatus) {
     coreEvents.emit(CORE.SYNC_STATUS, params)
+  }
+
+  private updateSizes(syncPath: SyncPath, localSize: number, remoteSize: number) {
+    if (syncPath.updateSizes(localSize, remoteSize)) {
+      coreEvents.emit(CORE.SAVE_SETTINGS)
+    }
   }
 }

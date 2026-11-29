@@ -1,12 +1,32 @@
 import { describe, expect, it, vi } from 'vitest'
 import { SYNC_MODE } from './components/constants/diff'
+import { F_ACTION, SIDE } from './components/constants/handlers'
 import { CORE, coreEvents } from './components/handlers/events'
+import { FilesParser } from './components/handlers/parser'
+import { Report } from './components/handlers/report'
 import { RequestsManager } from './components/handlers/requests'
+import { Sync } from './components/handlers/sync'
 import { TransfersManager } from './components/handlers/transfers'
 import { SyncManager } from './components/main'
 import { Server } from './components/models/server'
 import { SyncPath } from './components/models/syncpath'
 import { RunManager } from './main'
+
+vi.mock('./components/handlers/loggers', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./components/handlers/loggers')>()
+  return {
+    ...actual,
+    getLogger: () => ({
+      debug: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+      report: vi.fn(),
+      silly: vi.fn(),
+      sync: vi.fn(),
+      warn: vi.fn()
+    })
+  }
+})
 
 function listenerSnapshot() {
   return {
@@ -51,6 +71,31 @@ function activeSyncManager(serverId: number, syncPathId: number) {
     ]
   })
   return { cleanOnExit, manager, stop }
+}
+
+function sizeSyncManager() {
+  const syncPath = new SyncPath({
+    id: 10,
+    name: 'path',
+    localPath: '/tmp/path',
+    remotePath: 'personal/path',
+    permissions: 'add:modify:delete',
+    mode: SYNC_MODE.UPLOAD,
+    localSize: 1,
+    remoteSize: 2
+  })
+  const server = new Server({ id: 1, name: 'server', url: 'https://server.test', authToken: 'token', syncPaths: [syncPath] })
+  return { manager: new SyncManager(server), syncPath }
+}
+
+function mockParsedSizes(localSize = 12, remoteSize = 8) {
+  vi.spyOn(SyncPath.prototype, 'checks').mockResolvedValue(undefined)
+  vi.spyOn(RequestsManager.prototype, 'ensureAccessToken').mockResolvedValue(undefined)
+  vi.spyOn(RequestsManager.prototype, 'cleanOnExit').mockImplementation(() => undefined)
+  vi.spyOn(FilesParser.prototype, 'run').mockImplementation(async function () {
+    this.curSnap.local.set('local.bin', [false, localSize, 10, 1, null])
+    this.curSnap.remote.set('remote.bin', [false, remoteSize, 10, 2, null])
+  })
 }
 
 describe('RunManager lifecycle events', () => {
@@ -147,6 +192,131 @@ describe('RunManager lifecycle events', () => {
       expect((runManager as any).currentSyncs).toEqual([])
     } finally {
       restoreListeners(snapshot)
+    }
+  })
+})
+
+describe('SyncManager path sizes', () => {
+  it('commits parsed sizes after a complete simulation', async () => {
+    const { manager, syncPath } = sizeSyncManager()
+    const emit = vi.spyOn(coreEvents, 'emit').mockReturnValue(true)
+    mockParsedSizes()
+    vi.spyOn(Report.prototype, 'run').mockImplementation(async function () {
+      const parser = Reflect.get(this, 'diff').fParser as FilesParser
+      parser.curSnap.local.set('report-local-alias.bin', [false, 100, 10, 3, null])
+      parser.curSnap.remote.set('report-remote-alias.bin', [false, 200, 10, 4, null])
+    })
+
+    try {
+      await manager.runSync(syncPath, true)
+
+      expect(syncPath).toMatchObject({ localSize: 12, remoteSize: 8 })
+      expect(emit).toHaveBeenCalledWith(CORE.SAVE_SETTINGS)
+      expect(emit).toHaveBeenCalledWith(CORE.SYNC_STATUS, expect.objectContaining({ state: false, localSize: 12, remoteSize: 8 }))
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('keeps the previous sizes when a simulation is interrupted', async () => {
+    const { manager, syncPath } = sizeSyncManager()
+    const emit = vi.spyOn(coreEvents, 'emit').mockReturnValue(true)
+    mockParsedSizes()
+    vi.spyOn(Report.prototype, 'run').mockImplementation(async function () {
+      this.wasAborted = true
+    })
+
+    try {
+      await manager.runSync(syncPath, true)
+
+      expect(syncPath).toMatchObject({ localSize: 1, remoteSize: 2 })
+      expect(emit).not.toHaveBeenCalledWith(CORE.SAVE_SETTINGS)
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('commits synchronized sizes only after snapshots are saved', async () => {
+    const { manager, syncPath } = sizeSyncManager()
+    const emit = vi.spyOn(coreEvents, 'emit').mockReturnValue(true)
+    mockParsedSizes()
+    vi.spyOn(Sync.prototype, 'run').mockResolvedValue(undefined)
+    vi.spyOn(FilesParser.prototype, 'saveSnapshots').mockImplementation(async () => {
+      expect(syncPath).toMatchObject({ localSize: 1, remoteSize: 2 })
+    })
+
+    try {
+      await manager.runSync(syncPath)
+
+      expect(syncPath).toMatchObject({ localSize: 12, remoteSize: 8 })
+      expect(emit).toHaveBeenCalledWith(CORE.SAVE_SETTINGS)
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('keeps the previous sizes when snapshot persistence fails', async () => {
+    const { manager, syncPath } = sizeSyncManager()
+    const emit = vi.spyOn(coreEvents, 'emit').mockReturnValue(true)
+    mockParsedSizes()
+    vi.spyOn(Sync.prototype, 'run').mockResolvedValue(undefined)
+    vi.spyOn(FilesParser.prototype, 'saveSnapshots').mockRejectedValue(new Error('snapshot failed'))
+
+    try {
+      await manager.runSync(syncPath)
+
+      expect(syncPath).toMatchObject({ localSize: 1, remoteSize: 2 })
+      expect(emit).not.toHaveBeenCalledWith(CORE.SAVE_SETTINGS)
+      expect(syncPath.mainError).toContain('snapshot failed')
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('keeps the previous sizes when synchronization completes with transfer errors', async () => {
+    const { manager, syncPath } = sizeSyncManager()
+    const emit = vi.spyOn(coreEvents, 'emit').mockReturnValue(true)
+    mockParsedSizes()
+    vi.spyOn(Sync.prototype, 'run').mockImplementation(async function () {
+      this.diff.fParser.curSnap.local.delete('local.bin')
+      this.diff.syncPath.lastErrors.push({
+        side: SIDE.REMOTE,
+        action: F_ACTION.NEW,
+        file: 'local.bin',
+        isDir: false,
+        error: 'upload failed'
+      })
+    })
+    const saveSnapshots = vi.spyOn(FilesParser.prototype, 'saveSnapshots').mockResolvedValue(undefined)
+
+    try {
+      await manager.runSync(syncPath)
+
+      expect(saveSnapshots).toHaveBeenCalledWith(false)
+      expect(syncPath).toMatchObject({ localSize: 1, remoteSize: 2 })
+      expect(emit).not.toHaveBeenCalledWith(CORE.SAVE_SETTINGS)
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('keeps the previous sizes when synchronization is interrupted', async () => {
+    const { manager, syncPath } = sizeSyncManager()
+    const emit = vi.spyOn(coreEvents, 'emit').mockReturnValue(true)
+    mockParsedSizes()
+    vi.spyOn(Sync.prototype, 'run').mockImplementation(async function () {
+      this.wasAborted = true
+    })
+    const saveSnapshots = vi.spyOn(FilesParser.prototype, 'saveSnapshots').mockResolvedValue(undefined)
+
+    try {
+      await manager.runSync(syncPath)
+
+      expect(saveSnapshots).toHaveBeenCalledWith(true)
+      expect(syncPath).toMatchObject({ localSize: 1, remoteSize: 2 })
+      expect(emit).not.toHaveBeenCalledWith(CORE.SAVE_SETTINGS)
+    } finally {
+      vi.restoreAllMocks()
     }
   })
 })

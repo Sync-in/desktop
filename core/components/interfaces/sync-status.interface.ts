@@ -6,5 +6,7 @@ export interface SyncStatus {
   state?: boolean
   reportOnly?: boolean
   mainError?: string
+  localSize?: number | null
+  remoteSize?: number | null
   lastErrors?: SyncTransfer[]
 }

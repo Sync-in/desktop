@@ -11,7 +11,7 @@ export class Report {
   private readonly transfers: TransfersManager
   private readonly diff: DiffParser
   private nbMoveTasks = 0
-  private mustStop = false
+  public wasAborted = false
 
   constructor(diff: DiffParser, logger: Logger, appEvents: EventEmitter = null) {
     this.diff = diff
@@ -30,7 +30,7 @@ export class Report {
   private async process(): Promise<void> {
     for await (const [state, filePaths, taskCount] of this.diff.run()) {
       this.transfers.addTasks(taskCount)
-      if (this.mustStop) {
+      if (this.wasAborted) {
         this.logger.warn('Aborted')
         break
       }
@@ -212,7 +212,7 @@ export class Report {
       while (this.nbMoveTasks > this.transfers.tasks.done) {
         await setTimeout(500)
         this.logger.debug(`wait for move actions: ${this.nbMoveTasks}/${this.transfers.tasks.done}`)
-        if (this.mustStop) {
+        if (this.wasAborted) {
           break
         }
       }
@@ -231,7 +231,7 @@ export class Report {
   }
 
   stop() {
-    this.mustStop = true
+    this.wasAborted = true
   }
 
   cleanOnExit() {

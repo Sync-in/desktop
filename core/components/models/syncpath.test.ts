@@ -36,3 +36,26 @@ describe('SyncPath ignoreDelete setting', () => {
     expect(syncPath.settingsList()).toContain('ignoreDelete')
   })
 })
+
+describe('SyncPath sizes', () => {
+  it('hydrates valid sizes and keeps unknown sizes nullable', () => {
+    expect(createSyncPath({ localSize: 12, remoteSize: 8 })).toMatchObject({ localSize: 12, remoteSize: 8 })
+    expect(createSyncPath({ localSize: -1, remoteSize: '8' })).toMatchObject({ localSize: null, remoteSize: null })
+  })
+
+  it('updates sizes only when their values change', () => {
+    const syncPath = createSyncPath()
+
+    expect(syncPath.updateSizes(12, 8)).toBe(true)
+    expect(syncPath.updateSizes(12, 8)).toBe(false)
+    expect(syncPath).toMatchObject({ localSize: 12, remoteSize: 8 })
+  })
+
+  it('persists sizes locally without exposing them as synchronized settings', () => {
+    const syncPath = createSyncPath({ localSize: 12, remoteSize: 8 })
+
+    expect(JSON.parse(JSON.stringify(syncPath))).toMatchObject({ localSize: 12, remoteSize: 8 })
+    expect(syncPath.settings()).not.toHaveProperty('localSize')
+    expect(syncPath.settings()).not.toHaveProperty('remoteSize')
+  })
+})

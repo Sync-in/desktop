@@ -4,9 +4,9 @@ import { THEME } from './themes'
 
 // Renderer constants
 const DEFAULT_WINDOW_WIDTH = 1128
-const DEFAULT_WINDOW_HEIGHT = 650
+const DEFAULT_WINDOW_HEIGHT = 700
 const MINIMUM_WINDOW_WIDTH = 700
-const MINIMUM_WINDOW_HEIGHT = 550
+const MINIMUM_WINDOW_HEIGHT = 650
 
 export const THEMES = { [THEME.LIGHT]: '#0b2640', [THEME.DARK]: '#222d32' }
 

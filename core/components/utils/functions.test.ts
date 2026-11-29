@@ -2,9 +2,9 @@ import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SYNC_CHECKSUM_ALG } from '../constants/handlers'
-import { checksumFileWithChunks } from './functions'
+import { checksumFileWithChunks, getDirectorySize } from './functions'
 import { cleanupDownloadTmpFiles, ensureDownloadTmpDirectory, getDownloadTmpPath, getDownloadTmpPrefix } from './download-checkpoints'
 
 const checksum = (content: Buffer | string): string => crypto.createHash(SYNC_CHECKSUM_ALG).update(content).digest('hex')
@@ -47,6 +47,73 @@ describe(checksumFileWithChunks.name, () => {
       checksum: checksum(content),
       chunks: [checksum(content.subarray(0, 4)), checksum(content.subarray(4, 8)), checksum(content.subarray(8))]
     })
+  })
+})
+
+describe(getDirectorySize.name, () => {
+  let tmpDir: string
+
+  beforeEach(async () => {
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'sync-in-directory-size-'))
+  })
+
+  afterEach(async () => {
+    await fs.rm(tmpDir, { force: true, recursive: true })
+  })
+
+  it('returns the size of nested regular files', async () => {
+    const nestedDirectory = path.join(tmpDir, 'nested')
+    await fs.mkdir(nestedDirectory)
+    await Promise.all([fs.writeFile(path.join(tmpDir, 'first.bin'), '1234'), fs.writeFile(path.join(nestedDirectory, 'second.bin'), '123456')])
+
+    await expect(getDirectorySize(tmpDir)).resolves.toBe(10)
+  })
+
+  it('falls back to file stats when a directory entry type is unknown', async () => {
+    await fs.writeFile(path.join(tmpDir, 'unknown.bin'), 'content')
+    const [entry] = await fs.readdir(tmpDir, { withFileTypes: true })
+    vi.spyOn(entry, 'isFile').mockReturnValue(false)
+    vi.spyOn(entry, 'isDirectory').mockReturnValue(false)
+    const readdir = vi.spyOn(fs, 'readdir').mockResolvedValueOnce([entry] as never)
+
+    try {
+      await expect(getDirectorySize(tmpDir)).resolves.toBe(7)
+    } finally {
+      readdir.mockRestore()
+    }
+  })
+
+  it('rejects paths that are not absolute existing directories', async () => {
+    const filePath = path.join(tmpDir, 'file.bin')
+    await fs.writeFile(filePath, 'content')
+
+    await expect(getDirectorySize('relative-directory')).rejects.toThrow('Directory path must be absolute')
+    await expect(getDirectorySize(path.join(tmpDir, 'missing'))).rejects.toThrow('Directory path does not exist')
+    await expect(getDirectorySize(filePath)).rejects.toThrow('Path must be a directory')
+  })
+
+  it.skipIf(process.platform === 'win32')('ignores symbolic links', async () => {
+    const targetDirectory = path.join(tmpDir, 'target')
+    await fs.mkdir(targetDirectory)
+    await fs.writeFile(path.join(targetDirectory, 'content.bin'), 'content')
+    await fs.symlink(targetDirectory, path.join(tmpDir, 'alias'), 'dir')
+
+    await expect(getDirectorySize(tmpDir)).resolves.toBe(7)
+    await expect(getDirectorySize(path.join(tmpDir, 'alias'))).rejects.toThrow('Path must be a directory')
+  })
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('ignores inaccessible descendant directories', async () => {
+    const inaccessibleDirectory = path.join(tmpDir, 'inaccessible')
+    await fs.mkdir(inaccessibleDirectory)
+    await fs.writeFile(path.join(tmpDir, 'visible.bin'), 'visible')
+    await fs.writeFile(path.join(inaccessibleDirectory, 'hidden.bin'), 'hidden')
+    await fs.chmod(inaccessibleDirectory, 0)
+
+    try {
+      await expect(getDirectorySize(tmpDir)).resolves.toBe(7)
+    } finally {
+      await fs.chmod(inaccessibleDirectory, 0o700)
+    }
   })
 })
 

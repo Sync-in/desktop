@@ -13,7 +13,8 @@ import {
   convertMapToJSON,
   fileBaseName,
   isPathExistsBool,
-  regExpPathPattern
+  regExpPathPattern,
+  toHumanSize
 } from '../utils/functions'
 import { getDownloadTmpDirectory, getDownloadTmpPath, getDownloadTmpPrefix, isDownloadTmpFileName } from '../utils/download-checkpoints'
 import { RequestsManager } from './requests'
@@ -126,6 +127,19 @@ export class FilesParser {
 
   stop() {
     this.wasAborted = true
+  }
+
+  getSize(side: SIDE.LOCAL | SIDE.REMOTE): number {
+    let size = 0
+    for (const stats of this.curSnap[side].values()) {
+      if (!stats[F_STAT.IS_DIR]) {
+        size += stats[F_STAT.SIZE]
+      }
+    }
+    if (!Number.isSafeInteger(size) || size < 0) {
+      throw new Error(`Invalid ${side} snapshot size`)
+    }
+    return size
   }
 
   async getStats(filePath: string, realPath: string, isDir: boolean): Promise<SyncFileStats> {
@@ -315,7 +329,7 @@ export class FilesParser {
         throw `Local file stats has an unknown state : ${fileStats[0]}}`
       }
     }
-    this.logger.info(`Local parsing done (${this.curSnap.local.size} files)`)
+    this.logger.info(`Local parsing done (${this.curSnap.local.size} files, ${toHumanSize(this.getSize(SIDE.LOCAL))})`)
   }
 
   private async runRemote(): Promise<void> {
@@ -425,7 +439,7 @@ export class FilesParser {
       }
     }
     if (done) {
-      this.logger.info(`Remote parsing done (${this.curSnap.remote.size} files)`)
+      this.logger.info(`Remote parsing done (${this.curSnap.remote.size} files, ${toHumanSize(this.getSize(SIDE.REMOTE))})`)
     } else {
       throw `Incomplete remote parsing (${this.curSnap.remote.size} files)`
     }

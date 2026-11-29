@@ -12,7 +12,7 @@ import { SyncPath } from '../../core/components/models/syncpath'
 import { TransfersLogs } from './transfers'
 import { Logger } from 'winston'
 import { getLogger } from '../../core/components/handlers/loggers'
-import { genClientInfos } from '../../core/components/utils/functions'
+import { genClientInfos, getDirectorySize } from '../../core/components/utils/functions'
 import { THEMES } from '../constants/windows'
 import type { SyncClientAuth, SyncClientAuthRegistration, SyncClientRegistration } from '../../core/components/interfaces/sync-client-auth.interface'
 import { SyncTransfer } from '@sync-in-desktop/core/components/interfaces/sync-transfer.interface'
@@ -359,6 +359,9 @@ export class EventsManager {
     const server = this.viewsManager.getServerFromVerifiedSender(ev)
     if (action === PATH_ACTION.LIST) {
       return server.syncPaths
+    }
+    if (action === PATH_ACTION.SIZE) {
+      return await getDirectorySize(params)
     }
     if (action === PATH_ACTION.SYNC) {
       if (params.state) {

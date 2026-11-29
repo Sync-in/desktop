@@ -99,6 +99,32 @@ describe('FilesParser first synchronization guard', () => {
   })
 })
 
+describe('FilesParser snapshot sizes', () => {
+  it('sums file sizes without counting directories', () => {
+    const parser = createParser(SYNC_MODE.BOTH, false)
+    parser.curSnap.local = new NormalizedMap<string, SyncFileStats>([
+      ['directory', [true, 0, 10, 1, null]],
+      ['directory/first.bin', [false, 4, 10, 2, null]],
+      ['second.bin', [false, 8, 10, 3, null]]
+    ])
+    parser.curSnap.remote = new NormalizedMap<string, SyncFileStats>([['remote.bin', [false, 6, 10, 4, null]]])
+
+    expect(parser.getSize(SIDE.LOCAL)).toBe(12)
+    expect(parser.getSize(SIDE.REMOTE)).toBe(6)
+  })
+
+  it('logs the calculated local size when parsing completes', async () => {
+    const parser = createParser(SYNC_MODE.BOTH, false)
+    vi.spyOn(parser as any, 'getLocalFiles').mockImplementation(async function* () {
+      yield ['file.bin', file]
+    })
+
+    await (parser as any).runLocal()
+
+    expect(parser.logger.info).toHaveBeenCalledWith('Local parsing done (1 files, 4.00 B)')
+  })
+})
+
 describe('FilesParser upload checksums', () => {
   it('calculates only the global checksum for a download-only path', async () => {
     const parser = createParser(SYNC_MODE.DOWNLOAD, false)
@@ -216,9 +242,13 @@ describe('FilesParser path filters', () => {
     const parser = createParser(SYNC_MODE.BOTH, false, [], post)
     const files = []
 
-    for await (const entry of (parser as any).getRemoteFiles()) files.push(entry)
+    for await (const entry of (parser as any).getRemoteFiles()) {
+      files.push(entry)
+      parser.curSnap.remote.set(entry[0], entry[1])
+    }
 
     expect(files).toEqual([[filePath, stats]])
+    expect(parser.logger.info).toHaveBeenCalledWith('Remote parsing done (1 files, 4.00 B)')
   })
 
   it('filters locally with RE2JS and warns about an ignored alternative', () => {

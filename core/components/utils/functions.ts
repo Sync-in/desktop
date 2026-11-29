@@ -1,7 +1,7 @@
 import os from 'node:os'
 import path from 'node:path'
 import fs from 'node:fs/promises'
-import { constants, createReadStream, createWriteStream, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { constants, createReadStream, createWriteStream, existsSync, readFileSync, type Stats, writeFileSync } from 'node:fs'
 import fse from 'fs-extra'
 import { ENVIRONMENT, HAS_TTY, IS_WINDOWS } from '../../constants'
 import { DEFAULT_HIGH_WATER_MARK, SYNC_CHECKSUM_ALG } from '../constants/handlers'
@@ -180,6 +180,50 @@ export async function isPathExistsBool(path: string): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+async function getDirectoryEntriesSize(directoryPath: string): Promise<number> {
+  let size = 0
+  const entries = await fs.readdir(directoryPath, { withFileTypes: true })
+  for (const entry of entries) {
+    const entryPath = path.join(directoryPath, entry.name)
+    try {
+      if (entry.isDirectory()) {
+        size += await getDirectoryEntriesSize(entryPath)
+      } else if (entry.isFile()) {
+        size += (await fs.stat(entryPath)).size
+      } else {
+        const stats = await fs.lstat(entryPath)
+        if (stats.isDirectory()) {
+          size += await getDirectoryEntriesSize(entryPath)
+        } else if (stats.isFile()) {
+          size += stats.size
+        }
+      }
+    } catch {
+      // A descendant can disappear or become inaccessible while the directory is scanned.
+    }
+  }
+  return size
+}
+
+export async function getDirectorySize(directoryPath: string): Promise<number> {
+  if (typeof directoryPath !== 'string' || !path.isAbsolute(directoryPath)) {
+    throw new Error('Directory path must be absolute')
+  }
+  let stats: Stats
+  try {
+    stats = await fs.lstat(directoryPath)
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new Error('Directory path does not exist', { cause: e })
+    }
+    throw e
+  }
+  if (!stats.isDirectory()) {
+    throw new Error('Path must be a directory')
+  }
+  return await getDirectoryEntriesSize(directoryPath)
 }
 
 export function capitalize(value: string): string {

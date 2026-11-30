@@ -1,4 +1,15 @@
 
+## [2.4.0](https://github.com/Sync-in/desktop/compare/v2.3.2...v2.4.0) (2026-11-30)
+
+### Features
+
+* **core:** add resilient resumable transfers with chunk-level recovery ([#64](https://github.com/Sync-in/desktop/issues/64)) ([5a1306b](https://github.com/Sync-in/desktop/commit/5a1306b9bf9d26447819e8f440b40f27e05192d0))
+* **sync:** track and expose synchronized folder sizes ([ccbb903](https://github.com/Sync-in/desktop/commit/ccbb903e1da392a8cd0a73e4232a509d05bd5973))
+
+### Bug Fixes
+
+* **i18n:** correct app menu labels across locales ([#66](https://github.com/Sync-in/desktop/issues/66)) ([4cef25d](https://github.com/Sync-in/desktop/commit/4cef25d96c4cb6b339e5667cc7e5f7c5118beabd))
+
 ## [2.3.2](https://github.com/Sync-in/desktop/compare/v2.3.1...v2.3.2) (2026-11-09)
 
 ### Features

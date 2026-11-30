@@ -211,7 +211,7 @@
     "publish": [
       {
         "provider": "generic",
-        "url": "https://releases.sync-in.org/${name}/${os}"
+        "url": "https://releases-v2.sync-in.org/${name}/${os}"
       }
     ],
     "nsis": {

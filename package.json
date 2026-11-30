@@ -1,6 +1,7 @@
 {
   "name": "sync-in-desktop",
   "productName": "Sync-in",
+  "desktopName": "sync-in",
   "description": "Sync-in Desktop Application",
   "version": "2.4.0",
   "private": true,
@@ -185,6 +186,7 @@
       "legalTrademarks": "Sync-in"
     },
     "linux": {
+      "syncDesktopName": true,
       "target": [
         {
           "target": "AppImage",

@@ -31,6 +31,7 @@
   "Sync": "Sincronizar",
   "Open": "Abrir",
   "Quit": "Sair",
+  "Quit {{ app }}": "Sair do {{ app }}",
   "Retry": "Tentar novamente",
   "Add": "Adicionar",
   "Edit": "Editar",

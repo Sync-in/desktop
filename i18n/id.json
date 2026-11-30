@@ -31,6 +31,7 @@
   "Sync": "Sinkronkan",
   "Open": "Buka",
   "Quit": "Keluar",
+  "Quit {{ app }}": "Keluar dari {{ app }}",
   "Retry": "Coba Lagi",
   "Add": "Tambah",
   "Edit": "Sunting",

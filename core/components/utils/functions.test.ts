@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SYNC_CHECKSUM_ALG } from '../constants/handlers'
+import { INTERNAL_TEMPORARY_DIRECTORY, SYNC_CHECKSUM_ALG } from '../constants/handlers'
 import { checksumFileWithChunks, getDirectorySize } from './functions'
 import { cleanupDownloadTmpFiles, ensureDownloadTmpDirectory, getDownloadTmpPath, getDownloadTmpPrefix } from './download-checkpoints'
 
@@ -126,7 +126,7 @@ describe(getDownloadTmpPath.name, () => {
     const transferId = checksum(filePath)
 
     expect(getDownloadTmpPath(localRoot, clientId, 17, filePath)).toBe(
-      path.join(localRoot, '.sync-in-tmp', `${getDownloadTmpPrefix(clientId, 17)}${transferId}.part`)
+      path.join(localRoot, INTERNAL_TEMPORARY_DIRECTORY, `${getDownloadTmpPrefix(clientId, 17)}${transferId}.part`)
     )
   })
 
@@ -143,7 +143,7 @@ describe(getDownloadTmpPath.name, () => {
 
   it('cleans only the exact client and synchronization-path namespace', async () => {
     const localRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'sync-in-download-root-'))
-    const temporaryDirectory = path.join(localRoot, '.sync-in-tmp')
+    const temporaryDirectory = path.join(localRoot, INTERNAL_TEMPORARY_DIRECTORY)
     const temporaryPrefix = getDownloadTmpPrefix(clientId, 17)
     const ownedFile = `${temporaryPrefix}${'a'.repeat(64)}.part`
     const ownedDirectory = `${temporaryPrefix}${'b'.repeat(64)}.part`
@@ -175,7 +175,7 @@ describe(getDownloadTmpPath.name, () => {
 
   it('never replaces a regular file used as the reserved temporary location', async () => {
     const localRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'sync-in-download-root-'))
-    const reservedPath = path.join(localRoot, '.sync-in-tmp')
+    const reservedPath = path.join(localRoot, INTERNAL_TEMPORARY_DIRECTORY)
     await fs.writeFile(reservedPath, 'user data')
 
     try {
@@ -189,7 +189,7 @@ describe(getDownloadTmpPath.name, () => {
   it.skipIf(process.platform === 'win32')('never follows a symlink used as the reserved temporary location', async () => {
     const localRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'sync-in-download-root-'))
     const externalDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'sync-in-download-external-'))
-    const reservedPath = path.join(localRoot, '.sync-in-tmp')
+    const reservedPath = path.join(localRoot, INTERNAL_TEMPORARY_DIRECTORY)
     const externalFile = path.join(externalDirectory, 'user-data.txt')
     await fs.writeFile(externalFile, 'user data')
     await fs.symlink(externalDirectory, reservedPath, 'dir')

@@ -7,7 +7,7 @@ import { RE2JS } from 're2js'
 import { describe, expect, it, vi } from 'vitest'
 import { LOCAL_RENDERER } from '../../../main/constants/events'
 import { CONFLICT_MODE, DIFF_MODE, SYNC_MODE } from '../constants/diff'
-import { F_STAT, INCOMPLETE_RETENTION, SIDE, SYNC_DIFF_DONE } from '../constants/handlers'
+import { F_STAT, INCOMPLETE_RETENTION, INTERNAL_TEMPORARY_DIRECTORY, SIDE, SYNC_DIFF_DONE } from '../constants/handlers'
 import type { SyncFileStats } from '../interfaces/sync-diff.interface'
 import type { SyncUploadSessionRecord } from '../interfaces/sync-upload-session.interface'
 import { SyncPath } from '../models/syncpath'
@@ -211,10 +211,12 @@ describe('FilesParser upload session records', () => {
 describe('FilesParser path filters', () => {
   it('reserves only the exact internal temporary directory name', () => {
     const parser = createParser(SYNC_MODE.BOTH, false)
+    const uppercaseName = INTERNAL_TEMPORARY_DIRECTORY.toUpperCase()
+    const userDirectoryName = `${INTERNAL_TEMPORARY_DIRECTORY}-user`
 
-    expect((parser as any).isFiltered(SIDE.LOCAL, '.sync-in-tmp', '.sync-in-tmp', true)).toBe(true)
-    expect((parser as any).isFiltered(SIDE.LOCAL, '.SYNC-IN-TMP', '.SYNC-IN-TMP', true)).toBe(true)
-    expect((parser as any).isFiltered(SIDE.LOCAL, '.sync-in-tmp-user', '.sync-in-tmp-user', true)).toBe(false)
+    expect((parser as any).isFiltered(SIDE.LOCAL, INTERNAL_TEMPORARY_DIRECTORY, INTERNAL_TEMPORARY_DIRECTORY, true)).toBe(true)
+    expect((parser as any).isFiltered(SIDE.LOCAL, uppercaseName, uppercaseName, true)).toBe(true)
+    expect((parser as any).isFiltered(SIDE.LOCAL, userDirectoryName, userDirectoryName, true)).toBe(false)
     expect((parser as any).isFiltered(SIDE.LOCAL, '.sync-in.document', '.sync-in.document', false)).toBe(false)
   })
 
@@ -222,8 +224,8 @@ describe('FilesParser path filters', () => {
     const localPath = await fs.mkdtemp(path.join(os.tmpdir(), 'sync-in-parser-filter-'))
     const parser = createParser(SYNC_MODE.BOTH, false, [], vi.fn(), false, null, localPath)
     await fs.writeFile(path.join(localPath, '.sync-in.document'), 'user data')
-    await fs.mkdir(path.join(localPath, '.sync-in-tmp'))
-    await fs.writeFile(path.join(localPath, '.sync-in-tmp', 'internal.part'), 'internal data')
+    await fs.mkdir(path.join(localPath, INTERNAL_TEMPORARY_DIRECTORY))
+    await fs.writeFile(path.join(localPath, INTERNAL_TEMPORARY_DIRECTORY, 'internal.part'), 'internal data')
 
     try {
       const files = []
@@ -377,7 +379,7 @@ describe('FilesParser download checkpoints', () => {
   it('cleans only expired orphan files owned by the current client and sync path', async () => {
     const localPath = await fs.mkdtemp(path.join(os.tmpdir(), 'sync-in-parser-download-'))
     const parser = createParser(SYNC_MODE.BOTH, false, [], vi.fn(), false, null, localPath)
-    const temporaryDirectory = path.join(localPath, '.sync-in-tmp')
+    const temporaryDirectory = path.join(localPath, INTERNAL_TEMPORARY_DIRECTORY)
     const ownedName = `${getDownloadTmpPrefix(clientId, syncPathId)}${'a'.repeat(64)}.part`
     const invalidOwnedName = `${getDownloadTmpPrefix(clientId, syncPathId)}${'e'.repeat(64)}.part`
     const foreignNames = [

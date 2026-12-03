@@ -59,9 +59,8 @@ Incoming downloads are staged under the exact reserved directory inside the sync
 SHA-512/256 hexadecimal digest of the NFC-normalized logical relative path, with separators normalized on Windows. The fixed-length digest keeps user
 basenames out of internal filenames and makes the same checkpoint deterministic across restarts.
 
-The `.sync-in-tmp` name and its case variants are reserved and included in the default filters sent to both parsers. Other `.sync-in.*` files remain
-ordinary user content. If `.sync-in-tmp` is a regular file or a symbolic link instead of a real directory, the transfer fails without replacing that
-entry.
+The default filters reserve `.sync-in-tmp` and `.sync-in-versions`, including case variants. Other `.sync-in.*` files remain ordinary user content.
+If `.sync-in-tmp` is a regular file or a symbolic link instead of a real directory, the transfer fails without replacing that entry.
 
 Downloads smaller than 20 MiB are not persisted for byte-range recovery. For larger files, the incomplete snapshot stores the expected remote
 metadata: secure mode matches the checksum and fast mode matches both size and modification time. The actual `.part` size read with `lstat` is

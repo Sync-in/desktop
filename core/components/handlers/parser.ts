@@ -25,6 +25,7 @@ import {
   F_STAT,
   INCOMPLETE_RETENTION,
   INTERNAL_TEMPORARY_DIRECTORY,
+  INTERNAL_VERSIONS_DIRECTORY,
   SIDE,
   SYNC_DIFF_DONE
 } from '../constants/handlers'
@@ -585,7 +586,11 @@ export class FilesParser {
   }
 
   private isFiltered(side: SIDE.LOCAL | SIDE.REMOTE, fileName: string, filePath: string, isDir: boolean, alreadyChecked = false): boolean {
-    if (!alreadyChecked && (DEFAULT_FILTERS.has(fileName) || fileName.toLowerCase() === INTERNAL_TEMPORARY_DIRECTORY)) {
+    const lowerName = fileName.toLowerCase()
+    if (
+      !alreadyChecked &&
+      (DEFAULT_FILTERS.has(fileName) || lowerName === INTERNAL_TEMPORARY_DIRECTORY || lowerName === INTERNAL_VERSIONS_DIRECTORY)
+    ) {
       this.logger.silly(`Default Filters ${side}: ${filePath}`)
       return true
     } else if (alreadyChecked || (this.syncPathFilters && this.syncPathFilters.test(filePath))) {

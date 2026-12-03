@@ -51,8 +51,10 @@ export const TRANSFER_MIN_SIZE = 10 * 1024 ** 2 // 10MB
 export const SYNC_DIFF_DONE = 'done'
 export const INCOMPLETE_RETENTION = 172800 // 48 hours in seconds
 export const INTERNAL_TEMPORARY_DIRECTORY = '.sync-in-tmp'
+export const INTERNAL_VERSIONS_DIRECTORY = '.sync-in-versions'
 export const DEFAULT_FILTERS = new Set([
   INTERNAL_TEMPORARY_DIRECTORY,
+  INTERNAL_VERSIONS_DIRECTORY,
   '.DS_Store',
   '.swp',
   '.AppleDouble',

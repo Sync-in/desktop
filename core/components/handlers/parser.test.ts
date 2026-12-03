@@ -7,7 +7,15 @@ import { RE2JS } from 're2js'
 import { describe, expect, it, vi } from 'vitest'
 import { LOCAL_RENDERER } from '../../../main/constants/events'
 import { CONFLICT_MODE, DIFF_MODE, SYNC_MODE } from '../constants/diff'
-import { F_STAT, INCOMPLETE_RETENTION, INTERNAL_TEMPORARY_DIRECTORY, SIDE, SYNC_DIFF_DONE } from '../constants/handlers'
+import {
+  DEFAULT_FILTERS,
+  F_STAT,
+  INCOMPLETE_RETENTION,
+  INTERNAL_TEMPORARY_DIRECTORY,
+  INTERNAL_VERSIONS_DIRECTORY,
+  SIDE,
+  SYNC_DIFF_DONE
+} from '../constants/handlers'
 import type { SyncFileStats } from '../interfaces/sync-diff.interface'
 import type { SyncUploadSessionRecord } from '../interfaces/sync-upload-session.interface'
 import { SyncPath } from '../models/syncpath'
@@ -209,12 +217,13 @@ describe('FilesParser upload session records', () => {
 })
 
 describe('FilesParser path filters', () => {
-  it('reserves only the exact internal temporary directory name', () => {
+  it.each([INTERNAL_TEMPORARY_DIRECTORY, INTERNAL_VERSIONS_DIRECTORY])('reserves only the exact internal directory name %s', (name) => {
     const parser = createParser(SYNC_MODE.BOTH, false)
-    const uppercaseName = INTERNAL_TEMPORARY_DIRECTORY.toUpperCase()
-    const userDirectoryName = `${INTERNAL_TEMPORARY_DIRECTORY}-user`
+    const uppercaseName = name.toUpperCase()
+    const userDirectoryName = `${name}-user`
 
-    expect((parser as any).isFiltered(SIDE.LOCAL, INTERNAL_TEMPORARY_DIRECTORY, INTERNAL_TEMPORARY_DIRECTORY, true)).toBe(true)
+    expect(DEFAULT_FILTERS.has(name)).toBe(true)
+    expect((parser as any).isFiltered(SIDE.LOCAL, name, name, true)).toBe(true)
     expect((parser as any).isFiltered(SIDE.LOCAL, uppercaseName, uppercaseName, true)).toBe(true)
     expect((parser as any).isFiltered(SIDE.LOCAL, userDirectoryName, userDirectoryName, true)).toBe(false)
     expect((parser as any).isFiltered(SIDE.LOCAL, '.sync-in.document', '.sync-in.document', false)).toBe(false)

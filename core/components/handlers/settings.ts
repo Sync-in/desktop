@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import { getLogger } from './loggers'
-import { isPathExists, loadJsonFile, writeToFileSync } from '../utils/functions'
+import { loadJsonFile, writeToFileSync } from '../utils/functions'
 import { Server } from '../models/server'
 import { CONF_PATH, SERVERS_SETTINGS, SNAPSHOTS_PATH, SYNC_LOGS_PATH } from '../../constants'
 import { CORE, coreEvents } from './events'
@@ -18,11 +18,9 @@ class SettingsManager {
 
   private static checkDirectories() {
     for (const path of [CONF_PATH, SNAPSHOTS_PATH, SYNC_LOGS_PATH]) {
-      isPathExists(path).catch((e) => {
-        logger.warn(e)
-        fs.mkdirSync(path)
+      if (fs.mkdirSync(path, { recursive: true }) !== undefined) {
         logger.debug(`${path} created`)
-      })
+      }
     }
   }
 

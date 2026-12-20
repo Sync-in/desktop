@@ -1,4 +1,14 @@
 
+## [2.4.1](https://github.com/Sync-in/desktop/compare/v2.4.0...v2.4.1) (2026-12-20)
+
+### Bug Fixes
+
+* **cli:** exit nonzero on Sync protocol mismatch ([16b186a](https://github.com/Sync-in/desktop/commit/16b186acaa9c7bff1089d2e35182486b078f5276))
+* **core:** create settings directories before loading settings ([a75c166](https://github.com/Sync-in/desktop/commit/a75c166d81ee79501aa50abb80fc0170adcb4250))
+* **core:** reserve internal versions directory ([2f5f194](https://github.com/Sync-in/desktop/commit/2f5f1943ea348e5c5a6efe352f8d8217ddcc4ac2))
+* **renderer:** align workspace imports with TypeScript 6 ([1f304f9](https://github.com/Sync-in/desktop/commit/1f304f90eb9714104a2e5a71be52ee4e40a9d64d))
+* **sync:** preserve protocol v2 compatibility ([778a20e](https://github.com/Sync-in/desktop/commit/778a20e06944037c3ac98fb5f4ad793fbbe62e4a))
+
 ## [2.4.0](https://github.com/Sync-in/desktop/compare/v2.3.2...v2.4.0) (2026-11-30)
 
 ### Features

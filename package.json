@@ -3,7 +3,7 @@
   "productName": "Sync-in",
   "desktopName": "sync-in",
   "description": "Sync-in Desktop Application",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-or-later",

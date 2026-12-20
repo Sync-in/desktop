@@ -21,7 +21,7 @@ import {
   LucideTrash,
   LucideTriangleExclamationPoint
 } from '@lucide/angular'
-import { SyncServer } from '../../../../core/components/interfaces/server.interface'
+import type { SyncServer } from '../../../../core/components/interfaces/server.interface'
 import { SERVER_ACTION } from '../../../../core/components/constants/server'
 import { ModalServerComponent } from './modal-server.component'
 

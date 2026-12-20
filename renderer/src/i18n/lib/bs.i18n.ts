@@ -20,7 +20,7 @@ import {
   kaLocale,
   kkLocale,
   koLocale,
-  LocaleData,
+  type LocaleData,
   ltLocale,
   lvLocale,
   mnLocale,
@@ -40,7 +40,7 @@ import {
   viLocale,
   zhCnLocale
 } from 'ngx-bootstrap/chronos'
-import { i18nLocaleSupported } from '../../../../i18n'
+import type { i18nLocaleSupported } from '../../../../i18n'
 import {
   afLocale,
   beLocale,

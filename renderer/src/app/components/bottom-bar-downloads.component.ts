@@ -7,7 +7,7 @@ import { ProgressbarComponent } from 'ngx-bootstrap/progressbar'
 import { BsDropdownDirective, BsDropdownMenuDirective, BsDropdownToggleDirective } from 'ngx-bootstrap/dropdown'
 import { TimeDurationPipe } from '../common/pipes/time-duration.pipe'
 import { LucideDownload, LucideDynamicIcon, LucideFolderOpen, LucidePause, LucidePlay, LucideSquare, LucideX } from '@lucide/angular'
-import { IDownload } from '../../../../main/interfaces/download.interface'
+import type { IDownload } from '../../../../main/interfaces/download.interface'
 import { DOWNLOAD_ACTION, DOWNLOAD_STATE } from '../../../../main/constants/downloads'
 
 @Component({

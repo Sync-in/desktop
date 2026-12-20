@@ -1,5 +1,5 @@
 import { dJs } from '../../app/common/functions/time'
-import { i18nLocaleSupported } from '../../../../i18n'
+import type { i18nLocaleSupported } from '../../../../i18n'
 
 const DAYJS_LOADER: Record<i18nLocaleSupported, () => Promise<unknown>> = {
   af: () => import('dayjs/esm/locale/af'),

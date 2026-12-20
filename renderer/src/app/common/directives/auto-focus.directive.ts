@@ -1,4 +1,4 @@
-import { Directive, ElementRef, inject, Input, OnInit } from '@angular/core'
+import { Directive, ElementRef, inject, Input, type OnInit } from '@angular/core'
 
 @Directive({ selector: '[appAutofocus]' })
 export class AutofocusDirective implements OnInit {

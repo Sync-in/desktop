@@ -1,5 +1,5 @@
 import { HashLocationStrategy, LocationStrategy } from '@angular/common'
-import { ApplicationConfig } from '@angular/core'
+import type { ApplicationConfig } from '@angular/core'
 import { provideLucideConfig } from '@lucide/angular'
 import { provideL10nIntl, provideL10nTranslation } from 'angular-l10n'
 import { BsModalService } from 'ngx-bootstrap/modal'

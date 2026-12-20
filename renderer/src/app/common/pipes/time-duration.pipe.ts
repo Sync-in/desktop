@@ -1,4 +1,4 @@
-import { Pipe, PipeTransform } from '@angular/core'
+import { Pipe, type PipeTransform } from '@angular/core'
 import { dJs } from '../functions/time'
 
 @Pipe({ name: 'amDuration', pure: false, standalone: true })

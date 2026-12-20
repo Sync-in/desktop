@@ -1,8 +1,8 @@
-import { Component, inject, OnInit, signal } from '@angular/core'
+import { Component, inject, type OnInit, signal } from '@angular/core'
 import { AppService } from '../app.service'
-import { ReactiveFormsModule, UntypedFormBuilder, UntypedFormGroup, Validators } from '@angular/forms'
+import { ReactiveFormsModule, UntypedFormBuilder, type UntypedFormGroup, Validators } from '@angular/forms'
 import { LOCAL_RENDERER } from '../../../../main/constants/events'
-import { L10N_LOCALE, L10nLocale, L10nTranslateDirective, L10nTranslatePipe } from 'angular-l10n'
+import { L10N_LOCALE, type L10nLocale, L10nTranslateDirective, L10nTranslatePipe } from 'angular-l10n'
 import { AutofocusDirective } from '../common/directives/auto-focus.directive'
 import type { LucideIcon } from '@lucide/angular'
 import {
@@ -15,7 +15,7 @@ import {
   LucideServer,
   LucideTrash
 } from '@lucide/angular'
-import { SyncServer, SyncServerEvent } from '../../../../core/components/interfaces/server.interface'
+import type { SyncServer, SyncServerEvent } from '../../../../core/components/interfaces/server.interface'
 import { SERVER_ACTION } from '../../../../core/components/constants/server'
 
 @Component({

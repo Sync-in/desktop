@@ -1,4 +1,4 @@
-import { Component, effect, inject, OnInit, signal } from '@angular/core'
+import { Component, effect, inject, type OnInit, signal } from '@angular/core'
 import { AppService } from './app.service'
 import { LOCAL_RENDERER } from '../../../main/constants/events'
 import { L10nTranslateDirective } from 'angular-l10n'

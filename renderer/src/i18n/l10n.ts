@@ -1,7 +1,16 @@
 import { inject, Injectable } from '@angular/core'
-import { getSchema, L10N_CONFIG, L10nConfig, L10nFormat, L10nLocale, L10nLocaleResolver, L10nStorage, L10nTranslationLoader } from 'angular-l10n'
-import { i18nLocaleSupported, LANG_SUPPORTED, normalizeLanguage, resolveSupportedLanguage } from '../../../i18n'
-import { catchError, from, map, Observable, of } from 'rxjs'
+import {
+  getSchema,
+  L10N_CONFIG,
+  type L10nConfig,
+  type L10nFormat,
+  type L10nLocale,
+  type L10nLocaleResolver,
+  type L10nStorage,
+  type L10nTranslationLoader
+} from 'angular-l10n'
+import { type i18nLocaleSupported, LANG_SUPPORTED, normalizeLanguage, resolveSupportedLanguage } from '../../../i18n'
+import { catchError, from, map, type Observable, of } from 'rxjs'
 import { BsLocaleService } from 'ngx-bootstrap/datepicker'
 import { loadDayjsLocale } from './lib/dayjs.i18n'
 import { loadBootstrapLocale } from './lib/bs.i18n'

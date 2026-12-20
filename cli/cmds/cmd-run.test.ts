@@ -58,7 +58,7 @@ describe('run command', () => {
 
   it('writes protocol refusals to stderr and exits with an error', async () => {
     const previousExitCode = process.exitCode
-    const message = 'Connection https://server.test: Sync-in CLI 3.x is required to connect.'
+    const message = 'Connection https://server.test: Sync-in Server 3.x is required to connect.'
     const stderr = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     try {
       process.exitCode = 0

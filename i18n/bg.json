@@ -53,7 +53,6 @@
   "Server not found": "Сървърът не е намерен",
   "Server not reachable": "Сървърът е недостъпен",
   "Sync-in Server {{ version }} is required to connect.": "За свързване е необходим Sync-in Server {{ version }}.",
-  "Download {{ app }} {{ version }} to connect.": "За да се свържете, изтеглете версия {{ version }} на {{ app }}.",
   "Remove_Server_Warning": "Всички настройки за сървъра <b>{{ server }}</b> ще бъдат изтрити. Потвърдете изтриването!",
   "Wrong login or password": "Грешно потребителско име или парола",
   "Missing permission": "Липсва разрешение",

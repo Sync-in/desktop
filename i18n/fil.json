@@ -55,7 +55,6 @@
   "Server not found": "Hindi nahanap ang server",
   "Server not reachable": "Hindi maabot ang server",
   "Sync-in Server {{ version }} is required to connect.": "Kailangan ang Sync-in Server {{ version }} para makakonekta.",
-  "Download {{ app }} {{ version }} to connect.": "I-download ang bersyong {{ version }} ng {{ app }} para makakonekta.",
   "Remove_Server_Warning": "Mabubura ang lahat ng setting para sa server na <b>{{ server }}</b>. Kumpirmahin ang pagtanggal!",
   "Wrong login or password": "Mali ang login o password",
   "Missing permission": "Kulang ang kinakailangang pahintulot",

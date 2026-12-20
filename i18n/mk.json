@@ -53,7 +53,6 @@
   "Server not found": "Серверот не е пронајден",
   "Server not reachable": "Серверот не е достапен",
   "Sync-in Server {{ version }} is required to connect.": "За поврзување е потребен Sync-in Server {{ version }}.",
-  "Download {{ app }} {{ version }} to connect.": "За да се поврзете, преземете ја верзијата {{ version }} на {{ app }}.",
   "Remove_Server_Warning": "Сите поставки за серверот <b>{{ server }}</b> ќе бидат избришани. Потврдете го бришењето!",
   "Wrong login or password": "Погрешно корисничко име или лозинка",
   "Missing permission": "Недостасува дозвола",

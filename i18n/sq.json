@@ -53,7 +53,6 @@
   "Server not found": "Serveri nuk u gjet",
   "Server not reachable": "Serveri nuk është i arritshëm",
   "Sync-in Server {{ version }} is required to connect.": "Për t’u lidhur, nevojitet Sync-in Server {{ version }}.",
-  "Download {{ app }} {{ version }} to connect.": "Për t’u lidhur, shkarkoni versionin {{ version }} të {{ app }}.",
   "Remove_Server_Warning": "Të gjitha cilësimet e serverit <b>{{ server }}</b> do të fshihen. Konfirmoni fshirjen!",
   "Wrong login or password": "Emër përdoruesi ose fjalëkalim i pasaktë",
   "Missing permission": "Mungon leja",

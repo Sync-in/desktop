@@ -8,7 +8,7 @@ import { SyncPath } from './components/models/syncpath'
 import { EventEmitter } from 'events'
 import { PathsManager } from './components/handlers/paths'
 import { CLIENT_TOKEN_EXPIRED_ERROR, SYNC_CLIENT_TYPE } from './components/constants/auth'
-import { SYNC_CLIENT_DOWNLOAD_REQUIRED_ERROR, SYNC_SERVER_VERSION_REQUIRED_ERROR } from './components/constants/errors'
+import { SYNC_SERVER_VERSION_REQUIRED_ERROR } from './components/constants/errors'
 
 const mainLogger = getLogger('Runner')
 
@@ -55,7 +55,7 @@ export class RunManager {
       const [compatible, error] = await ServersManager.handshake(server)
       if (!compatible) {
         const message = `Connection ${server.url}: ${formatSyncServerError(error)}`
-        if (onIncompatibleProtocol && (error === SYNC_CLIENT_DOWNLOAD_REQUIRED_ERROR || error === SYNC_SERVER_VERSION_REQUIRED_ERROR)) {
+        if (onIncompatibleProtocol && error === SYNC_SERVER_VERSION_REQUIRED_ERROR) {
           onIncompatibleProtocol(message)
         } else {
           mainLogger.warn(message)

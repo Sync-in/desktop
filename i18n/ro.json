@@ -52,7 +52,6 @@
   "Server not found": "Serverul nu a fost găsit",
   "Server not reachable": "Serverul nu este accesibil",
   "Sync-in Server {{ version }} is required to connect.": "Pentru conectare este necesar Sync-in Server {{ version }}.",
-  "Download {{ app }} {{ version }} to connect.": "Pentru a vă conecta, descărcați {{ app }} în versiunea {{ version }}.",
   "Remove_Server_Warning": "Toate configurările serverului <b>{{ server }}</b> vor fi șterse. Confirmați ștergerea!",
   "Wrong login or password": "Numele de utilizator sau parola sunt incorecte",
   "Missing permission": "Permisiune lipsă",

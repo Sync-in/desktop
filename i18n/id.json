@@ -53,7 +53,6 @@
   "Server not found": "Server tidak ditemukan",
   "Server not reachable": "Server tidak dapat dijangkau",
   "Sync-in Server {{ version }} is required to connect.": "Untuk terhubung, diperlukan Sync-in Server {{ version }}.",
-  "Download {{ app }} {{ version }} to connect.": "Untuk terhubung, unduh {{ app }} {{ version }}.",
   "Remove_Server_Warning": "Semua konfigurasi server <b>{{ server }}</b> akan dihapus. Konfirmasi penghapusan ini!",
   "Wrong login or password": "Nama pengguna atau kata sandi salah",
   "Missing permission": "Izin belum diberikan",

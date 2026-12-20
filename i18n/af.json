@@ -53,7 +53,6 @@
   "Server not found": "Bediener nie gevind nie",
   "Server not reachable": "Bediener is nie bereikbaar nie",
   "Sync-in Server {{ version }} is required to connect.": "Sync-in Server {{ version }} is nodig om te koppel.",
-  "Download {{ app }} {{ version }} to connect.": "Laai {{ app }} {{ version }} af om te koppel.",
   "Remove_Server_Warning": "Alle instellings vir bediener <b>{{ server }}</b> sal geskrap word. Bevestig die skrapping!",
   "Wrong login or password": "Verkeerde aanmeldnaam of wagwoord",
   "Missing permission": "Toestemming ontbreek",

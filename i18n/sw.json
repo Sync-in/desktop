@@ -55,7 +55,6 @@
   "Server not found": "Seva haikupatikana",
   "Server not reachable": "Seva haifikiki",
   "Sync-in Server {{ version }} is required to connect.": "Unahitaji Sync-in Server {{ version }} ili kuunganisha.",
-  "Download {{ app }} {{ version }} to connect.": "Pakua {{ app }} {{ version }} ili kuunganisha.",
   "Remove_Server_Warning": "Mipangilio yote ya seva <b>{{ server }}</b> itafutwa. Tafadhali thibitisha ufutaji!",
   "Wrong login or password": "Jina la kuingia au nenosiri si sahihi",
   "Missing permission": "Ruhusa inakosekana",

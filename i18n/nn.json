@@ -52,7 +52,6 @@
   "Server not found": "Fann ikkje serveren",
   "Server not reachable": "Kan ikkje nå serveren",
   "Sync-in Server {{ version }} is required to connect.": "Tilkopling krev Sync-in Server {{ version }}.",
-  "Download {{ app }} {{ version }} to connect.": "Last ned versjon {{ version }} av {{ app }} for å kople til.",
   "Remove_Server_Warning": "Alle innstillingane for serveren <b>{{ server }}</b> blir sletta. Stadfest slettinga!",
   "Wrong login or password": "Feil brukarnamn eller passord",
   "Missing permission": "Manglar løyve",

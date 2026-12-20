@@ -54,7 +54,6 @@
   "Server not found": "सर्वर नहीं मिला",
   "Server not reachable": "सर्वर तक पहुँचा नहीं जा सका",
   "Sync-in Server {{ version }} is required to connect.": "कनेक्ट करने के लिए Sync-in Server {{ version }} आवश्यक है।",
-  "Download {{ app }} {{ version }} to connect.": "कनेक्ट करने के लिए {{ app }} {{ version }} डाउनलोड करें।",
   "Remove_Server_Warning": "सर्वर <b>{{ server }}</b> के लिए सभी कॉन्फ़िगरेशन हटा दिए जाएँगे, कृपया हटाने की पुष्टि करें!",
   "Wrong login or password": "गलत लॉगिन या पासवर्ड",
   "Missing permission": "अनुमति गायब है",

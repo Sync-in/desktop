@@ -54,7 +54,6 @@
   "Server not found": "სერვერი ვერ მოიძებნა",
   "Server not reachable": "სერვერი მიუწვდომელია",
   "Sync-in Server {{ version }} is required to connect.": "დასაკავშირებლად საჭიროა Sync-in Server {{ version }}.",
-  "Download {{ app }} {{ version }} to connect.": "დასაკავშირებლად ჩამოტვირთეთ {{ app }} {{ version }}.",
   "Remove_Server_Warning": "<b>{{ server }}</b> სერვერის ყველა პარამეტრი წაიშლება. დაადასტურეთ წაშლა!",
   "Wrong login or password": "მომხმარებლის სახელი ან პაროლი არასწორია",
   "Missing permission": "საჭირო ნებართვა აკლია",

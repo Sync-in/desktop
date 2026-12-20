@@ -53,7 +53,6 @@
   "Server not found": "Pelayan tidak ditemui",
   "Server not reachable": "Pelayan tidak dapat dicapai",
   "Sync-in Server {{ version }} is required to connect.": "Sambungan memerlukan Sync-in Server {{ version }}.",
-  "Download {{ app }} {{ version }} to connect.": "Muat turun {{ app }} versi {{ version }} untuk membuat sambungan.",
   "Remove_Server_Warning": "Semua konfigurasi pelayan <b>{{ server }}</b> akan dipadamkan. Sila sahkan pemadaman!",
   "Wrong login or password": "Nama pengguna atau kata laluan salah",
   "Missing permission": "Kebenaran yang diperlukan tidak diberikan",

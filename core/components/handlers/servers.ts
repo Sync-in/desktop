@@ -7,15 +7,9 @@ import { findByNameOrID, genClientInfos, genUUID } from '../utils/functions'
 import { cleanupDownloadTmpFiles } from '../utils/download-checkpoints'
 import { Server } from '../models/server'
 import { API } from '../constants/requests'
-import { SYNC_CLIENT_UPGRADE_PROTOCOL_VERSION, SYNC_PROTOCOL_VERSION, SYNC_SERVER } from '../constants/auth'
+import { SYNC_PROTOCOL_VERSION, SYNC_SERVER } from '../constants/auth'
 import type { SyncServerEvent, SyncServerHandshake } from '../interfaces/server.interface'
-import {
-  NAME_ALREADY_USED,
-  RATE_LIMIT_ERROR,
-  SYNC_CLIENT_DOWNLOAD_REQUIRED_ERROR,
-  SYNC_SERVER_VERSION_REQUIRED_ERROR,
-  URL_ALREADY_USED
-} from '../constants/errors'
+import { NAME_ALREADY_USED, RATE_LIMIT_ERROR, SYNC_SERVER_VERSION_REQUIRED_ERROR, URL_ALREADY_USED } from '../constants/errors'
 import type { SyncClientAuthRegistration, SyncClientRegistration } from '../interfaces/sync-client-auth.interface'
 
 export class ServersManager {
@@ -92,11 +86,8 @@ export class ServersManager {
       if (r.status !== 200 || r.data?.server !== SYNC_SERVER) {
         return [false, 'Server not found']
       }
-      if (r.data.syncProtocol !== undefined && r.data.syncProtocol !== SYNC_PROTOCOL_VERSION) {
-        return [
-          false,
-          r.data.syncProtocol === SYNC_CLIENT_UPGRADE_PROTOCOL_VERSION ? SYNC_CLIENT_DOWNLOAD_REQUIRED_ERROR : SYNC_SERVER_VERSION_REQUIRED_ERROR
-        ]
+      if (r.data.syncProtocol !== SYNC_PROTOCOL_VERSION) {
+        return [false, SYNC_SERVER_VERSION_REQUIRED_ERROR]
       }
       return [true, null]
     } catch (e) {

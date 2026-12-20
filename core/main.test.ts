@@ -156,9 +156,8 @@ describe('RunManager lifecycle events', () => {
   })
 
   it.each([
-    { failure: null, label: 'legacy success', data: { server: 'sync-in' } },
-    { failure: null, label: 'success', data: { server: 'sync-in', syncProtocol: 2 } },
-    { failure: new Error('sync failed'), label: 'error', data: { server: 'sync-in', syncProtocol: 2 } }
+    { failure: null, label: 'success', data: { server: 'sync-in', syncProtocol: 3 } },
+    { failure: new Error('sync failed'), label: 'error', data: { server: 'sync-in', syncProtocol: 3 } }
   ])('removes completed managers from the active registry after $label', async ({ failure, data }) => {
     const snapshot = listenerSnapshot()
     try {
@@ -201,7 +200,8 @@ describe('RunManager lifecycle events', () => {
   })
 
   it.each([
-    { label: 'v3', data: { server: 'sync-in', syncProtocol: 3 } },
+    { label: 'missing', data: { server: 'sync-in' } },
+    { label: 'v2', data: { server: 'sync-in', syncProtocol: 2 } },
     { label: 'null', data: { server: 'sync-in', syncProtocol: null } },
     { label: 'unsupported', data: { server: 'sync-in', syncProtocol: 4 } }
   ])('skips path reconciliation when the Sync protocol is $label', async ({ data }) => {

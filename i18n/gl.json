@@ -53,7 +53,6 @@
   "Server not found": "Non se atopou o servidor",
   "Server not reachable": "Non se pode acceder ao servidor",
   "Sync-in Server {{ version }} is required to connect.": "Para conectarse, é necesario usar Sync-in Server {{ version }}.",
-  "Download {{ app }} {{ version }} to connect.": "Para conectarse, descargue {{ app }} {{ version }}.",
   "Remove_Server_Warning": "Eliminaranse todas as configuracións do servidor <b>{{ server }}</b>. Confirme a eliminación!",
   "Wrong login or password": "Nome de usuario ou contrasinal incorrectos",
   "Missing permission": "Falta o permiso",

@@ -1,4 +1,5 @@
 import type { Command } from 'commander'
+import process from 'node:process'
 import { setLevelLogger } from '../../core/components/handlers/loggers'
 import { RunManager } from '../../core/main'
 import { parseNameOrId } from '../components/argument-parsers'
@@ -21,7 +22,11 @@ export function registerRunCommand(program: Command): void {
         await new RunManager().run(
           { server: options.server, paths: options.path?.map((value) => parseNameOrId(value)) },
           options.report,
-          options.async
+          options.async,
+          (message) => {
+            console.error(message)
+            process.exitCode = 1
+          }
         )
       } catch (error) {
         console.error(error)

@@ -210,12 +210,14 @@ describe('RunManager lifecycle events', () => {
       const server = new Server({ id: 1, name: 'server', url: 'https://server.test', syncPaths: [{ id: 10, name: 'path' }] })
       const runManager = new RunManager()
       const updatePaths = vi.fn()
+      const onIncompatibleProtocol = vi.fn()
       Object.assign(runManager, { getServers: () => [server], updatePaths })
       vi.spyOn(axios, 'get').mockResolvedValue({ status: 200, data })
 
-      await runManager.run({ server: 1, paths: [10] }, true)
+      await runManager.run({ server: 1, paths: [10] }, true, true, onIncompatibleProtocol)
 
       expect(updatePaths).not.toHaveBeenCalled()
+      expect(onIncompatibleProtocol).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(server.url))
     } finally {
       vi.restoreAllMocks()
       restoreListeners(snapshot)

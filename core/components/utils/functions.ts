@@ -161,7 +161,7 @@ export function formatSyncServerError(message: string, translate?: (key: string)
   if (message === SYNC_CLIENT_DOWNLOAD_REQUIRED_ERROR) {
     const version = `${SYNC_CLIENT_UPGRADE_PROTOCOL_VERSION}.x`
     if (ENVIRONMENT.appName === SYNC_CLIENT_TYPE.CLI) {
-      return `Sync-in CLI ${version} is required to connect. Run with --update to check for the release.`
+      return `Sync-in CLI ${version} is required to connect. Run with --update to install the latest stable release.`
     }
     return (translate?.(message) ?? message).replace('{{ app }}', 'Sync-in Desktop').replace('{{ version }}', version)
   }

@@ -54,6 +54,8 @@
   "Password": "Focal faire",
   "Server not found": "Níor aimsíodh an freastalaí",
   "Server not reachable": "Ní féidir an freastalaí a shroicheadh",
+  "Sync-in Server {{ version }} is required to connect.": "Tá Sync-in Server {{ version }} de dhíth chun ceangal a dhéanamh.",
+  "Download {{ app }} {{ version }} to connect.": "Íoslódáil leagan {{ version }} de {{ app }} chun ceangal a dhéanamh.",
   "Remove_Server_Warning": "Scriosfar gach cumraíocht don fhreastalaí <b>{{ server }}</b>. Deimhnigh an scriosadh!",
   "Wrong login or password": "Ainm logála isteach nó focal faire mícheart",
   "Missing permission": "Cead ar iarraidh",

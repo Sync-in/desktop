@@ -51,6 +51,8 @@
   "Password": "Salasana",
   "Server not found": "Palvelinta ei löytynyt",
   "Server not reachable": "Palvelin ei ole tavoitettavissa",
+  "Sync-in Server {{ version }} is required to connect.": "Yhteyden muodostaminen edellyttää Sync-in Server {{ version }} -versiota.",
+  "Download {{ app }} {{ version }} to connect.": "Lataa {{ app }} versiona {{ version }}, jotta voit muodostaa yhteyden.",
   "Remove_Server_Warning": "Palvelimen <b>{{ server }}</b> kaikki asetukset poistetaan. Vahvista poistaminen!",
   "Wrong login or password": "Virheellinen käyttäjätunnus tai salasana",
   "Missing permission": "Käyttöoikeus puuttuu",

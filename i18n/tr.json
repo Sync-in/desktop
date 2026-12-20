@@ -53,6 +53,8 @@
   "Password": "Parola",
   "Server not found": "Sunucu bulunamadı",
   "Server not reachable": "Sunucuya erişilemiyor",
+  "Sync-in Server {{ version }} is required to connect.": "Bağlanmak için Sync-in Server {{ version }} gereklidir.",
+  "Download {{ app }} {{ version }} to connect.": "Bağlanmak için {{ app }} {{ version }} sürümünü indirin.",
   "Remove_Server_Warning": "<b>{{ server }}</b> sunucusu için tüm yapılandırmalar silinecek, lütfen silmeyi onaylayın!",
   "Wrong login or password": "Hatalı giriş adı veya parola",
   "Missing permission": "İzin eksik",

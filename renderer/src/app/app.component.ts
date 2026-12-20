@@ -26,20 +26,15 @@ export class AppComponent implements OnInit {
     this.appService.updateServers()
   }
 
-  retryLoad() {
+  async retryLoad(): Promise<void> {
     if (this.isRetrying()) {
       return
     }
     this.isRetrying.set(true)
-    this.appService.ipcRenderer.invoke(LOCAL_RENDERER.SERVER.RETRY, this.appService.activeServer().id).then((state: boolean) => {
-      this.retryServer(state)
-    })
-  }
-
-  private retryServer(state: boolean) {
-    if (this.isRetrying()) {
+    try {
+      await this.appService.ipcRenderer.invoke(LOCAL_RENDERER.SERVER.RETRY, this.appService.activeServer().id)
+    } finally {
       this.isRetrying.set(false)
-      this.appService.activeServer.update((server) => ({ ...server, available: state }))
     }
   }
 

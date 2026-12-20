@@ -53,6 +53,8 @@
   "Password": "Passwort",
   "Server not found": "Server nicht gefunden",
   "Server not reachable": "Server nicht erreichbar",
+  "Sync-in Server {{ version }} is required to connect.": "Für die Verbindung ist Sync-in Server {{ version }} erforderlich.",
+  "Download {{ app }} {{ version }} to connect.": "Laden Sie Version {{ version }} von {{ app }} herunter, um eine Verbindung herzustellen.",
   "Remove_Server_Warning": "Alle Konfigurationen für den Server <b>{{ server }}</b> werden gelöscht, bitte die Löschung bestätigen!",
   "Wrong login or password": "Falscher Login oder falsches Passwort",
   "Missing permission": "Fehlende Berechtigung",

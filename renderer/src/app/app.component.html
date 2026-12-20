@@ -8,6 +8,8 @@
             <div class="text-white fs-md mb-3">
               @if (isRetrying()) {
                 <span l10nTranslate>Trying to connect to the server...</span>
+              } @else if (appService.activeServer().connectionError) {
+                <span l10nTranslate>{{ appService.activeServer().connectionError }}</span>
               } @else {
                 <span l10nTranslate>Unable to connect to this server !</span>
               }

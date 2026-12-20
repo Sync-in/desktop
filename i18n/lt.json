@@ -54,6 +54,8 @@
   "Password": "Slaptažodis",
   "Server not found": "Serveris nerastas",
   "Server not reachable": "Serveris nepasiekiamas",
+  "Sync-in Server {{ version }} is required to connect.": "Norint prisijungti, būtina naudoti Sync-in Server {{ version }}.",
+  "Download {{ app }} {{ version }} to connect.": "Norėdami prisijungti, atsisiųskite {{ app }} {{ version }}.",
   "Remove_Server_Warning": "Visi serverio <b>{{ server }}</b> nustatymai bus ištrinti. Patvirtinkite ištrynimą!",
   "Wrong login or password": "Neteisingas prisijungimo vardas arba slaptažodis",
   "Missing permission": "Trūksta leidimo",

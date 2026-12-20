@@ -53,6 +53,8 @@
   "Password": "비밀번호",
   "Server not found": "서버를 찾을 수 없습니다",
   "Server not reachable": "서버에 연결할 수 없습니다",
+  "Sync-in Server {{ version }} is required to connect.": "연결하려면 Sync-in Server {{ version }}가 필요합니다.",
+  "Download {{ app }} {{ version }} to connect.": "연결하려면 {{ app }} {{ version }} 버전을 다운로드하세요.",
   "Remove_Server_Warning": "서버 <b>{{ server }}</b>에 대한 모든 설정이 삭제됩니다. 삭제를 확인해 주세요!",
   "Wrong login or password": "로그인 또는 비밀번호가 잘못되었습니다",
   "Missing permission": "권한이 없습니다",

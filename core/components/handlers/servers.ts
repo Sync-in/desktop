@@ -1,13 +1,21 @@
+import axios, { type AxiosResponse } from 'axios'
+import https from 'node:https'
+import { USER_AGENT } from '../../constants'
 import { RequestsManager } from './requests'
 import { settingsManager } from './settings'
 import { findByNameOrID, genClientInfos, genUUID } from '../utils/functions'
 import { cleanupDownloadTmpFiles } from '../utils/download-checkpoints'
-import { AxiosResponse } from 'axios'
 import { Server } from '../models/server'
 import { API } from '../constants/requests'
-import { SYNC_SERVER } from '../constants/auth'
-import type { SyncServerEvent } from '../interfaces/server.interface'
-import { NAME_ALREADY_USED, RATE_LIMIT_ERROR, URL_ALREADY_USED } from '../constants/errors'
+import { SYNC_CLIENT_UPGRADE_PROTOCOL_VERSION, SYNC_PROTOCOL_VERSION, SYNC_SERVER } from '../constants/auth'
+import type { SyncServerEvent, SyncServerHandshake } from '../interfaces/server.interface'
+import {
+  NAME_ALREADY_USED,
+  RATE_LIMIT_ERROR,
+  SYNC_CLIENT_DOWNLOAD_REQUIRED_ERROR,
+  SYNC_SERVER_VERSION_REQUIRED_ERROR,
+  URL_ALREADY_USED
+} from '../constants/errors'
 import type { SyncClientAuthRegistration, SyncClientRegistration } from '../interfaces/sync-client-auth.interface'
 
 export class ServersManager {
@@ -72,13 +80,25 @@ export class ServersManager {
     }
   }
 
-  async check(): Promise<[boolean, string]> {
+  static async handshake(server: Server): Promise<[boolean, string]> {
     try {
-      const r: AxiosResponse = await this.req.http.get(API.HANDSHAKE)
-      if (r.data.server === SYNC_SERVER) {
-        return [true, null]
+      const r = await axios.get<SyncServerHandshake>(API.HANDSHAKE, {
+        baseURL: server.url,
+        headers: { 'User-Agent': USER_AGENT },
+        httpsAgent: new https.Agent({ rejectUnauthorized: !server.allowInvalidCertificate }),
+        maxRedirects: 0,
+        timeout: 3000
+      })
+      if (r.status !== 200 || r.data?.server !== SYNC_SERVER) {
+        return [false, 'Server not found']
       }
-      return [false, 'Server not found']
+      if (r.data.syncProtocol !== undefined && r.data.syncProtocol !== SYNC_PROTOCOL_VERSION) {
+        return [
+          false,
+          r.data.syncProtocol === SYNC_CLIENT_UPGRADE_PROTOCOL_VERSION ? SYNC_CLIENT_DOWNLOAD_REQUIRED_ERROR : SYNC_SERVER_VERSION_REQUIRED_ERROR
+        ]
+      }
+      return [true, null]
     } catch (e) {
       if (e.code === 'EPROTO') {
         return [false, 'Check server protocol (http/https)']
@@ -97,7 +117,7 @@ export class ServersManager {
   async add(auth?: SyncClientRegistration): Promise<[boolean, string]> {
     // `auth` is null only when adding a server in the desktop app.
     try {
-      const [ok, msg] = await this.check()
+      const [ok, msg] = await ServersManager.handshake(this.server)
       if (!ok) {
         return [false, msg]
       }

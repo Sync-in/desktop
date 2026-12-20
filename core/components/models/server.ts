@@ -8,6 +8,7 @@ export class Server implements SyncServer {
   public name: string
   public url: string
   public available: boolean
+  public connectionError?: string
   public allowInvalidCertificate: boolean
   public authID: string
   public authToken: string

@@ -206,26 +206,6 @@ export class RequestsManager {
     }
   }
 
-  static async checkConnection(server: Server) {
-    try {
-      const r = await axios({
-        method: 'get',
-        url: server.url,
-        headers: { 'User-Agent': USER_AGENT },
-        httpsAgent: new https.Agent({ rejectUnauthorized: !server.allowInvalidCertificate }),
-        timeout: 3000
-      })
-      if (r.status !== 200) {
-        logger.warn(`Connection ${server.url} ${r.statusText} ${r.status}`)
-        return false
-      }
-      return true
-    } catch (e) {
-      logger.warn(`Connection ${e}`)
-      return false
-    }
-  }
-
   static async handleHttpError(error: AxiosError | Error, simple = false): Promise<any> {
     if (axios.isAxiosError(error)) {
       const res = error.response

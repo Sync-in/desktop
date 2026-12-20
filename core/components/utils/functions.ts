@@ -4,6 +4,8 @@ import fs from 'node:fs/promises'
 import { constants, createReadStream, createWriteStream, existsSync, readFileSync, type Stats, writeFileSync } from 'node:fs'
 import fse from 'fs-extra'
 import { ENVIRONMENT, HAS_TTY, IS_WINDOWS } from '../../constants'
+import { SYNC_CLIENT_TYPE, SYNC_CLIENT_UPGRADE_PROTOCOL_VERSION, SYNC_SERVER_REQUIRED_VERSION } from '../constants/auth'
+import { SYNC_CLIENT_DOWNLOAD_REQUIRED_ERROR, SYNC_SERVER_VERSION_REQUIRED_ERROR } from '../constants/errors'
 import { DEFAULT_HIGH_WATER_MARK, SYNC_CHECKSUM_ALG } from '../constants/handlers'
 import type { TransferProgress } from '../handlers/transfers'
 import type { SyncClientInfo } from '../interfaces/sync-client-info.interface'
@@ -150,6 +152,20 @@ export function genClientInfos(): SyncClientInfo {
     type: ENVIRONMENT.appName,
     version: ENVIRONMENT.appVersion
   } satisfies SyncClientInfo
+}
+
+export function formatSyncServerError(message: string, translate?: (key: string) => string): string {
+  if (message === SYNC_SERVER_VERSION_REQUIRED_ERROR) {
+    return (translate?.(message) ?? message).replace('{{ version }}', SYNC_SERVER_REQUIRED_VERSION)
+  }
+  if (message === SYNC_CLIENT_DOWNLOAD_REQUIRED_ERROR) {
+    const version = `${SYNC_CLIENT_UPGRADE_PROTOCOL_VERSION}.x`
+    if (ENVIRONMENT.appName === SYNC_CLIENT_TYPE.CLI) {
+      return `Sync-in CLI ${version} is required to connect. Run with --update to check for the release.`
+    }
+    return (translate?.(message) ?? message).replace('{{ app }}', 'Sync-in Desktop').replace('{{ version }}', version)
+  }
+  return message
 }
 
 export function convertMapToJSON(map: NormalizedMap<string, any[]>): string {

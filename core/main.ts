@@ -3,11 +3,10 @@ import { ServersManager } from './components/handlers/servers'
 import { SyncManager } from './components/main'
 import { CORE, coreEvents } from './components/handlers/events'
 import { Server } from './components/models/server'
-import { findByNameOrID } from './components/utils/functions'
+import { findByNameOrID, formatSyncServerError } from './components/utils/functions'
 import { SyncPath } from './components/models/syncpath'
 import { EventEmitter } from 'events'
 import { PathsManager } from './components/handlers/paths'
-import { RequestsManager } from './components/handlers/requests'
 import { CLIENT_TOKEN_EXPIRED_ERROR, SYNC_CLIENT_TYPE } from './components/constants/auth'
 
 const mainLogger = getLogger('Runner')
@@ -52,7 +51,9 @@ export class RunManager {
       if (!syncPaths.length) {
         continue
       }
-      if (!(await RequestsManager.checkConnection(server))) {
+      const [compatible, error] = await ServersManager.handshake(server)
+      if (!compatible) {
+        mainLogger.warn(`Connection ${server.url}: ${formatSyncServerError(error)}`)
         continue
       }
       if (!reportOnly) {

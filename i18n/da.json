@@ -51,6 +51,8 @@
   "Password": "Adgangskode",
   "Server not found": "Serveren blev ikke fundet",
   "Server not reachable": "Serveren kan ikke nås",
+  "Sync-in Server {{ version }} is required to connect.": "Sync-in Server {{ version }} er påkrævet for at oprette forbindelse.",
+  "Download {{ app }} {{ version }} to connect.": "Download {{ app }} {{ version }} for at oprette forbindelse.",
   "Remove_Server_Warning": "Alle indstillinger for serveren <b>{{ server }}</b> slettes. Bekræft sletningen!",
   "Wrong login or password": "Forkert brugernavn eller adgangskode",
   "Missing permission": "Manglende tilladelse",

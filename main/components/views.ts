@@ -16,6 +16,7 @@ import { LOCAL_RENDERER, REMOTE_RENDERER } from '../constants/events'
 import { ServersManager } from '../../core/components/handlers/servers'
 import { Server } from '../../core/components/models/server'
 import { CORE, coreEvents } from '../../core/components/handlers/events'
+import { formatSyncServerError } from '../../core/components/utils/functions'
 import { appEvents } from './events'
 import { AppWebContentsView } from '../interfaces/app-web-contents-view'
 import { IpcMainEventServer, IpcMainInvokeEventServer, VerifiedSenderOptions } from '../interfaces/ipc-main-event.interface'
@@ -31,8 +32,10 @@ export class ViewsManager {
   allViews: Record<string | number, AppWebContentsView> = {}
   showAtStartup = false
   isModalOpen = false
-  isBooting = true
-  countViewsOnBoot = 0
+  private isBooting = true
+  private readonly pendingBootServers = new Set<number>()
+  private readonly compatibleViews = new WeakSet<AppWebContentsView>()
+  private readonly pendingViewLoads = new WeakMap<AppWebContentsView, Promise<boolean>>()
 
   constructor(mainWindow: BrowserWindow, showAtStartup: boolean) {
     this.showAtStartup = showAtStartup
@@ -93,9 +96,12 @@ export class ViewsManager {
     }
   }
 
-  async createWebView(server: Server): Promise<AppWebContentsView> {
-    const webView = new WebContentsView(viewProps(server.id)) as AppWebContentsView
+  async createWebView(server: Server, protocolVerified = false): Promise<AppWebContentsView> {
     await this.configureServerCertificateVerification(server)
+    if (this.mainWindow.isDestroyed() || !ServersManager.list.includes(server)) {
+      throw new Error('Server view is no longer available')
+    }
+    const webView = new WebContentsView(viewProps(server.id)) as AppWebContentsView
     webView.webContents.serverName = server.name
     webView.webContents.serverId = server.id
     webView.webContents.on('will-navigate', (ev: Event<WebContentsWillNavigateEventParams>) => {
@@ -118,32 +124,84 @@ export class ViewsManager {
         openExternal(ev.url).catch(console.error)
       }
     })
+    this.allViews[server.id] = webView
     this.mainWindow.contentView.addChildView(webView)
     this.addLoadURLListener(webView, server)
-    webView.webContents
-      .loadURL(server.url, this.viewOptions)
-      .then(() => webView.webContents.setZoomFactor(1))
+    this.loadServerView(server, webView, protocolVerified)
+      .then((loaded) => {
+        if (loaded && this.hasServerView(server, webView)) webView.webContents.setZoomFactor(1)
+      })
       .catch(console.error)
     return webView
   }
 
-  checkView(server: Server, webView: AppWebContentsView, success = true) {
-    // Loading events can arrive after the server or its view has been removed.
-    if (this.mainWindow.isDestroyed() || webView.webContents.isDestroyed() || !ServersManager.list.includes(server)) {
-      return
+  async retryView(serverId: number): Promise<boolean> {
+    const server = ServersManager.list.find((entry) => entry.id === serverId)
+    const webView = this.allViews[serverId]
+    if (!server || !webView || !this.hasServerView(server, webView)) return false
+    return this.loadServerView(server, webView)
+  }
+
+  private loadServerView(server: Server, webView: AppWebContentsView, protocolVerified = false): Promise<boolean> {
+    const pending = this.pendingViewLoads.get(webView)
+    if (pending) return pending
+    const load = this.loadAfterHandshake(server, webView, protocolVerified).finally(() => this.pendingViewLoads.delete(webView))
+    this.pendingViewLoads.set(webView, load)
+    return load
+  }
+
+  private async loadAfterHandshake(server: Server, webView: AppWebContentsView, protocolVerified: boolean): Promise<boolean> {
+    const [compatible, error] = protocolVerified ? ([true, undefined] as const) : await ServersManager.handshake(server)
+    if (!this.hasServerView(server, webView)) return false
+    if (!compatible) {
+      this.compatibleViews.delete(webView)
+      this.checkView(
+        server,
+        webView,
+        false,
+        formatSyncServerError(error, (key) => i18n.tr(key))
+      )
+      const currentUrl = webView.webContents.getURL()
+      if (currentUrl && currentUrl !== 'about:blank') await webView.webContents.loadURL('about:blank').catch(console.error)
+      return false
     }
+    this.compatibleViews.add(webView)
+    try {
+      await webView.webContents.loadURL(server.url, this.viewOptions)
+      return this.hasServerView(server, webView) && server.available
+    } catch (error) {
+      this.checkView(server, webView, false)
+      console.error(error)
+      return false
+    }
+  }
+
+  private hasServerView(server: Server, webView: AppWebContentsView): boolean {
+    // Loading events can arrive after the server or its view has been removed.
+    return (
+      !this.mainWindow.isDestroyed() &&
+      !webView.webContents.isDestroyed() &&
+      this.allViews[server.id] === webView &&
+      ServersManager.list.includes(server)
+    )
+  }
+
+  private checkView(server: Server, webView: AppWebContentsView, success: boolean, connectionError?: string) {
+    if (!this.hasServerView(server, webView)) return
+    const availabilityChanged = server.available !== success
+    const errorChanged = server.connectionError !== connectionError
+    server.available = success
+    server.connectionError = connectionError
     if (this.isBooting) {
-      server.available = success
-      this.countViewsOnBoot += 1
-      if (this.countViewsOnBoot === ServersManager.list.length) {
-        this.isBooting = false
-        this.enableView(server, webView, !success, this.showAtStartup)
-        coreEvents.emit(CORE.SAVE_SETTINGS, true)
+      this.pendingBootServers.delete(server.id)
+      this.finishBoot(server)
+    } else if (availabilityChanged || errorChanged) {
+      if ((availabilityChanged && !connectionError) || this.currentView === webView) {
+        this.enableView(server, webView, !success)
+      } else {
+        this.sendServersUpdate()
       }
-    } else if (server.available !== success) {
-      server.available = success
-      this.enableView(server, webView, !success)
-      coreEvents.emit(CORE.SAVE_SETTINGS, true)
+      if (availabilityChanged) coreEvents.emit(CORE.SAVE_SETTINGS, true)
     }
   }
 
@@ -173,8 +231,14 @@ export class ViewsManager {
 
   reloadView(serverId?: number, clear = false) {
     const view = serverId ? this.allViews[serverId] : this.currentView
+    if (!this.canNavigate(view)) return
     if (clear) {
-      view.webContents.session.clearCache().then(() => view.webContents.reloadIgnoringCache())
+      view.webContents.session
+        .clearCache()
+        .then(() => {
+          if (this.canNavigate(view)) view.webContents.reloadIgnoringCache()
+        })
+        .catch(console.error)
     } else {
       view.webContents.reload()
     }
@@ -203,6 +267,7 @@ export class ViewsManager {
 
   async destroyView(server: Server) {
     const view = this.allViews[server.id]
+    if (this.pendingBootServers.delete(server.id)) this.finishBoot()
     if (!view) return
     if (this.currentView === view) {
       this.currentView = this.wrapperView
@@ -269,15 +334,17 @@ export class ViewsManager {
   }
 
   private async initWebViews(): Promise<void> {
-    if (ServersManager.list.length) {
+    for (const server of ServersManager.list) this.pendingBootServers.add(server.id)
+    if (this.pendingBootServers.size) {
       for (const server of ServersManager.list) {
-        this.createWebView(server)
-          .then((view: AppWebContentsView) => {
-            this.allViews[server.id] = view
-          })
-          .catch(console.error)
+        this.createWebView(server).catch((error: unknown) => {
+          console.error(error)
+          this.pendingBootServers.delete(server.id)
+          this.finishBoot()
+        })
       }
     } else {
+      this.isBooting = false
       // hook to avoid errors with ipc renderer events
       this.currentView = this.wrapperView
       // start wizard to log in
@@ -285,6 +352,21 @@ export class ViewsManager {
       this.mainWindow.show()
       this.resizeViews()
     }
+  }
+
+  private finishBoot(lastServer?: Server) {
+    if (!this.isBooting || this.pendingBootServers.size || this.mainWindow.isDestroyed()) return
+    this.isBooting = false
+    const serversWithViews = ServersManager.list.filter((server) => this.allViews[server.id])
+    const server = lastServer?.available ? lastServer : (serversWithViews.find((entry) => entry.available) ?? lastServer ?? serversWithViews[0])
+    if (server) {
+      this.enableView(server, this.allViews[server.id], !server.available, this.showAtStartup)
+    } else {
+      this.currentView = this.wrapperView
+      this.sendServersUpdate()
+      if (this.showAtStartup) this.mainWindow.show()
+    }
+    coreEvents.emit(CORE.SAVE_SETTINGS, true)
   }
 
   private onModalToggle(toTopView: boolean) {
@@ -316,11 +398,16 @@ export class ViewsManager {
   }
 
   private navigationBack() {
-    this.currentView.webContents.navigationHistory.goBack()
+    if (this.canNavigate(this.currentView)) this.currentView.webContents.navigationHistory.goBack()
   }
 
   private navigationForward() {
-    this.currentView.webContents.navigationHistory.goForward()
+    if (this.canNavigate(this.currentView)) this.currentView.webContents.navigationHistory.goForward()
+  }
+
+  private canNavigate(view: AppWebContentsView): boolean {
+    if (!view || view.webContents.isDestroyed()) return false
+    return view === this.wrapperView || (this.compatibleViews.has(view) && !this.pendingViewLoads.has(view))
   }
 
   private isUrlWithinServerScope(url: string, server: Server): boolean {
@@ -331,6 +418,7 @@ export class ViewsManager {
     // catch HTTP error code (no error is thrown during loadURL
     if (!webView.webContents.listeners('did-navigate').length) {
       webView.webContents.on('did-navigate', (_e: Event, url, httpCode) => {
+        if (!this.compatibleViews.has(webView)) return
         if (httpCode == 200) {
           this.checkView(server, webView, true)
         } else {
@@ -340,7 +428,7 @@ export class ViewsManager {
       })
       if (!webView.webContents.listeners('did-fail-load').length) {
         webView.webContents.on('did-fail-load', () => {
-          this.checkView(server, webView, false)
+          if (this.compatibleViews.has(webView)) this.checkView(server, webView, false)
         })
       }
     }

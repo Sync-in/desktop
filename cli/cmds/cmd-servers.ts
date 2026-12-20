@@ -1,6 +1,7 @@
 import type { Command } from 'commander'
 import { ServersManager } from '../../core/components/handlers/servers'
 import { Server } from '../../core/components/models/server'
+import { formatSyncServerError } from '../../core/components/utils/functions'
 import type { SyncClientRegistration } from '@sync-in-desktop/core/components/interfaces/sync-client-auth.interface'
 import { parseNameOrId } from '../components/argument-parsers'
 import type { ServerAddCommandOptions, ServerAuthCommandOptions, ServerTargetCommandOptions } from '../interfaces/cli-options.interface'
@@ -46,7 +47,7 @@ export function registerServerCommands(program: Command): void {
         console.log('Server authentication & registration OK')
         console.log(server.toString())
       } else {
-        console.error(`The server was not registered: ${msg}`)
+        console.error(`The server was not registered: ${formatSyncServerError(msg)}`)
       }
     })
 

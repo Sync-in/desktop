@@ -54,6 +54,8 @@
   "Password": "Parol",
   "Server not found": "Server topilmadi",
   "Server not reachable": "Serverga ulanib bo'lmadi",
+  "Sync-in Server {{ version }} is required to connect.": "Ulanish uchun Sync-in Server {{ version }} talab qilinadi.",
+  "Download {{ app }} {{ version }} to connect.": "Ulanish uchun {{ app }} {{ version }} versiyasini yuklab oling.",
   "Remove_Server_Warning": "Server <b>{{ server }}</b> uchun barcha sozlamalar o'chiriladi. O'chirishni tasdiqlang!",
   "Wrong login or password": "Login yoki parol noto'g'ri",
   "Missing permission": "Kerakli ruxsat yo'q",

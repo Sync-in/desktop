@@ -52,6 +52,8 @@
   "Password": "Lozinka",
   "Server not found": "Server nije pronađen",
   "Server not reachable": "Server nije dostupan",
+  "Sync-in Server {{ version }} is required to connect.": "Za povezivanje je potreban Sync-in Server {{ version }}.",
+  "Download {{ app }} {{ version }} to connect.": "Za povezivanje preuzmite {{ app }} u verziji {{ version }}.",
   "Remove_Server_Warning": "Sve postavke servera <b>{{ server }}</b> bit će izbrisane. Potvrdite brisanje!",
   "Wrong login or password": "Pogrešno korisničko ime ili lozinka",
   "Missing permission": "Nedostaje dozvola",

@@ -54,6 +54,8 @@
   "Password": "கடவுச்சொல்",
   "Server not found": "சேவையகம் கிடைக்கவில்லை",
   "Server not reachable": "சேவையகத்தை அணுக முடியவில்லை",
+  "Sync-in Server {{ version }} is required to connect.": "இணைக்க Sync-in Server {{ version }} தேவை.",
+  "Download {{ app }} {{ version }} to connect.": "இணைக்க {{ app }} {{ version }}-ஐப் பதிவிறக்கவும்.",
   "Remove_Server_Warning": "சேவையகம் <b>{{ server }}</b> தொடர்பான அனைத்து அமைவுகளும் நீக்கப்படும். நீக்குவதை உறுதிப்படுத்தவும்!",
   "Wrong login or password": "தவறான உள்நுழைவு அல்லது கடவுச்சொல்",
   "Missing permission": "அனுமதி இல்லை",

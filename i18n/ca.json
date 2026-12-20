@@ -52,6 +52,8 @@
   "Password": "Contrasenya",
   "Server not found": "Servidor no trobat",
   "Server not reachable": "Servidor no accessible",
+  "Sync-in Server {{ version }} is required to connect.": "Cal Sync-in Server {{ version }} per connectar-se.",
+  "Download {{ app }} {{ version }} to connect.": "Baixeu la versió {{ version }} de {{ app }} per connectar-vos.",
   "Remove_Server_Warning": "S'eliminarà tota la configuració del servidor <b>{{ server }}</b>. Confirmeu-ne l'eliminació!",
   "Wrong login or password": "Usuari o contrasenya incorrectes",
   "Missing permission": "Falta permís",

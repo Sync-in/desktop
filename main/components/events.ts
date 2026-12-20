@@ -12,7 +12,7 @@ import { SyncPath } from '../../core/components/models/syncpath'
 import { TransfersLogs } from './transfers'
 import { Logger } from 'winston'
 import { getLogger } from '../../core/components/handlers/loggers'
-import { genClientInfos, getDirectorySize } from '../../core/components/utils/functions'
+import { formatSyncServerError, genClientInfos, getDirectorySize } from '../../core/components/utils/functions'
 import { THEMES } from '../constants/windows'
 import type { SyncClientAuth, SyncClientAuthRegistration, SyncClientRegistration } from '../../core/components/interfaces/sync-client-auth.interface'
 import { SyncTransfer } from '@sync-in-desktop/core/components/interfaces/sync-transfer.interface'
@@ -30,6 +30,7 @@ import { CLIENT_TOKEN_EXPIRED_ERROR } from '../../core/components/constants/auth
 import { CLIENT_MISSING_ERROR } from '../../core/components/constants/requests'
 import type { SyncClientAuthenticatedRegistration } from './requests'
 import { MainRequestsManager } from './requests'
+import { i18n } from './translate'
 import { setMimeType } from './utils'
 
 export const appEvents: any = new EventEmitter()
@@ -42,6 +43,7 @@ export class EventsManager {
   scheduler: Scheduler
   logger: Logger
   appPreventSuspension = null
+  private networkOnline = true
 
   constructor(viewsManager: ViewsManager) {
     this.viewsManager = viewsManager
@@ -81,7 +83,7 @@ export class EventsManager {
     appEvents.on(LOCAL_RENDERER.SETTINGS.LAUNCH_AT_STARTUP, () => this.launchAtStartup())
     appEvents.on(LOCAL_RENDERER.SETTINGS.START_HIDDEN, () => this.startHidden())
     // LOCAL RENDERER
-    ipcMain.handle(LOCAL_RENDERER.SERVER.RETRY, (_ev, id: number) => this.serverOnRetry(id))
+    ipcMain.handle(LOCAL_RENDERER.SERVER.RETRY, (_ev, id: number) => this.viewsManager.retryView(id))
     ipcMain.on(LOCAL_RENDERER.SERVER.RELOAD, (_ev, id: number) => this.serverReload(id))
     ipcMain.handle(LOCAL_RENDERER.SERVER.ACTION, (_ev, action: SERVER_ACTION, server: Server): Promise<SyncServerEvent> =>
       this.serverOnAction(action, server)
@@ -140,11 +142,14 @@ export class EventsManager {
   }
 
   private async networkIsOnline(state: boolean) {
-    if (state) {
-      for (const server of ServersManager.list.filter((s: Server) => !s.available)) {
-        await this.serverOnRetry(server.id)
+    const reconnected = state && !this.networkOnline
+    this.networkOnline = state
+    if (reconnected) {
+      for (const server of ServersManager.list) {
+        if (!server.available) await this.viewsManager.retryView(server.id)
       }
     }
+    if (state !== this.networkOnline) return
     appEvents.emit(REMOTE_RENDERER.MISC.NETWORK_IS_ONLINE, state)
     await this.checkNativeTheme()
   }
@@ -247,17 +252,6 @@ export class EventsManager {
     this.viewsManager.sendServersUpdate()
   }
 
-  private async serverOnRetry(id: number): Promise<boolean> {
-    const webView = this.viewsManager.allViews[id]
-    const server = ServersManager.find(id)
-    try {
-      await webView.webContents.loadURL(server.url, this.viewsManager.viewOptions)
-      return true
-    } catch {
-      return false
-    }
-  }
-
   private async serverRegistration(
     ev: IpcMainInvokeEventServer,
     auth?: SyncClientRegistration,
@@ -292,10 +286,9 @@ export class EventsManager {
           const manager = new ServersManager(server, false)
           const [ok, msg] = await manager.add(null)
           if (!ok) {
-            return { ok: false, msg: msg }
+            return { ok: false, msg: formatSyncServerError(msg, (key) => i18n.tr(key)) }
           }
-          const webView = await this.viewsManager.createWebView(server)
-          this.viewsManager.allViews[server.id] = webView
+          const webView = await this.viewsManager.createWebView(server, true)
           // fix for windows & linux, webview is not painting if view is not resized
           webView.webContents.once('did-finish-load', () => this.viewsManager.resizeViews())
           coreEvents.emit(CORE.SAVE_SETTINGS)
@@ -310,7 +303,11 @@ export class EventsManager {
           ServersManager.checkUpdatedProperties(server, s)
           if (certificateValidationChanged) {
             await this.viewsManager.configureServerCertificateVerification(s)
-            this.viewsManager.reloadView(s.id, true)
+            if (s.connectionError) {
+              this.viewsManager.retryView(s.id).catch(console.error)
+            } else {
+              this.viewsManager.reloadView(s.id, true)
+            }
           }
           this.saveAndSendServersUpdate()
           return { ok: true }

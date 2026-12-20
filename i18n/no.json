@@ -51,6 +51,8 @@
   "Password": "Passord",
   "Server not found": "Serveren ble ikke funnet",
   "Server not reachable": "Serveren kan ikke nås",
+  "Sync-in Server {{ version }} is required to connect.": "Du trenger Sync-in Server {{ version }} for å koble til.",
+  "Download {{ app }} {{ version }} to connect.": "Last ned versjon {{ version }} av {{ app }} for å koble til.",
   "Remove_Server_Warning": "Alle innstillingene for serveren <b>{{ server }}</b> blir slettet. Bekreft slettingen!",
   "Wrong login or password": "Feil brukernavn eller passord",
   "Missing permission": "Mangler tillatelse",

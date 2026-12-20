@@ -51,6 +51,8 @@
   "Password": "Mật khẩu",
   "Server not found": "Không tìm thấy máy chủ",
   "Server not reachable": "Không thể truy cập máy chủ",
+  "Sync-in Server {{ version }} is required to connect.": "Cần Sync-in Server {{ version }} để kết nối.",
+  "Download {{ app }} {{ version }} to connect.": "Tải xuống {{ app }} {{ version }} để kết nối.",
   "Remove_Server_Warning": "Tất cả cấu hình của máy chủ <b>{{ server }}</b> sẽ bị xóa. Vui lòng xác nhận việc xóa!",
   "Wrong login or password": "Tên đăng nhập hoặc mật khẩu không đúng",
   "Missing permission": "Thiếu quyền truy cập",

@@ -49,6 +49,8 @@
   "Password": "Password",
   "Server not found": "Server not found",
   "Server not reachable": "Server not reachable",
+  "Sync-in Server {{ version }} is required to connect.": "Sync-in Server {{ version }} is required to connect.",
+  "Download {{ app }} {{ version }} to connect.": "Download {{ app }} {{ version }} to connect.",
   "Remove_Server_Warning": "All configurations will be deleted for server <b>{{ server }}</b>, please confirm deletion !",
   "Wrong login or password": "Wrong login or password",
   "Account suspended or not authorized": "Account suspended or not authorized",

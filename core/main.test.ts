@@ -1,6 +1,8 @@
+import axios from 'axios'
 import { describe, expect, it, vi } from 'vitest'
 import { SYNC_MODE } from './components/constants/diff'
 import { F_ACTION, SIDE } from './components/constants/handlers'
+import { API } from './components/constants/requests'
 import { CORE, coreEvents } from './components/handlers/events'
 import { FilesParser } from './components/handlers/parser'
 import { Report } from './components/handlers/report'
@@ -154,9 +156,10 @@ describe('RunManager lifecycle events', () => {
   })
 
   it.each([
-    { failure: null, label: 'success' },
-    { failure: new Error('sync failed'), label: 'error' }
-  ])('removes completed managers from the active registry after $label', async ({ failure }) => {
+    { failure: null, label: 'legacy success', data: { server: 'sync-in' } },
+    { failure: null, label: 'success', data: { server: 'sync-in', syncProtocol: 2 } },
+    { failure: new Error('sync failed'), label: 'error', data: { server: 'sync-in', syncProtocol: 2 } }
+  ])('removes completed managers from the active registry after $label', async ({ failure, data }) => {
     const snapshot = listenerSnapshot()
     try {
       const syncPath = new SyncPath({
@@ -166,14 +169,14 @@ describe('RunManager lifecycle events', () => {
         remotePath: 'remote',
         mode: SYNC_MODE.UPLOAD
       })
-      const server = new Server({ id: 1, name: 'server', syncPaths: [] })
+      const server = new Server({ id: 1, name: 'server', url: 'https://server.test', syncPaths: [] })
       server.syncPaths = [syncPath]
       const runManager = new RunManager()
       Object.assign(runManager, {
         getServers: () => [server],
         updatePaths: vi.fn().mockResolvedValue(undefined)
       })
-      vi.spyOn(RequestsManager, 'checkConnection').mockResolvedValue(true)
+      const handshake = vi.spyOn(axios, 'get').mockResolvedValue({ status: 200, data })
       vi.spyOn(SyncManager.prototype, 'run').mockImplementation(async function () {
         expect((runManager as any).syncManagers.has(this)).toBe(true)
         expect((runManager as any).currentSyncs).toHaveLength(1)
@@ -188,9 +191,33 @@ describe('RunManager lifecycle events', () => {
         await expect(runManager.run({ server: 1, paths: [10] }, true)).resolves.toBeUndefined()
       }
 
+      expect(handshake).toHaveBeenCalledExactlyOnceWith(API.HANDSHAKE, expect.objectContaining({ baseURL: server.url, timeout: 3000 }))
       expect((runManager as any).syncManagers.size).toBe(0)
       expect((runManager as any).currentSyncs).toEqual([])
     } finally {
+      vi.restoreAllMocks()
+      restoreListeners(snapshot)
+    }
+  })
+
+  it.each([
+    { label: 'v3', data: { server: 'sync-in', syncProtocol: 3 } },
+    { label: 'null', data: { server: 'sync-in', syncProtocol: null } },
+    { label: 'unsupported', data: { server: 'sync-in', syncProtocol: 4 } }
+  ])('skips path reconciliation when the Sync protocol is $label', async ({ data }) => {
+    const snapshot = listenerSnapshot()
+    try {
+      const server = new Server({ id: 1, name: 'server', url: 'https://server.test', syncPaths: [{ id: 10, name: 'path' }] })
+      const runManager = new RunManager()
+      const updatePaths = vi.fn()
+      Object.assign(runManager, { getServers: () => [server], updatePaths })
+      vi.spyOn(axios, 'get').mockResolvedValue({ status: 200, data })
+
+      await runManager.run({ server: 1, paths: [10] }, true)
+
+      expect(updatePaths).not.toHaveBeenCalled()
+    } finally {
+      vi.restoreAllMocks()
       restoreListeners(snapshot)
     }
   })

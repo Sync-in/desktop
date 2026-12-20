@@ -54,6 +54,8 @@
   "Password": "Нууц үг",
   "Server not found": "Сервер олдсонгүй",
   "Server not reachable": "Серверт хандах боломжгүй",
+  "Sync-in Server {{ version }} is required to connect.": "Холбогдохын тулд Sync-in Server {{ version }} шаардлагатай.",
+  "Download {{ app }} {{ version }} to connect.": "Холбогдохын тулд {{ app }} програмын {{ version }} хувилбарыг татаж авна уу.",
   "Remove_Server_Warning": "<b>{{ server }}</b> серверийн бүх тохиргоо устгагдана. Устгахыг баталгаажуулна уу!",
   "Wrong login or password": "Нэвтрэх нэр эсвэл нууц үг буруу",
   "Missing permission": "Шаардлагатай хандах эрх байхгүй",

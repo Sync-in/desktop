@@ -51,6 +51,8 @@
   "Password": "Пароль",
   "Server not found": "Сервер не знайдено",
   "Server not reachable": "Сервер недоступний",
+  "Sync-in Server {{ version }} is required to connect.": "Для підключення потрібен Sync-in Server {{ version }}.",
+  "Download {{ app }} {{ version }} to connect.": "Завантажте {{ app }} {{ version }}, щоб підключитися.",
   "Remove_Server_Warning": "Усі налаштування сервера <b>{{ server }}</b> буде видалено. Підтвердьте видалення!",
   "Wrong login or password": "Неправильне ім’я користувача або пароль",
   "Missing permission": "Немає необхідного дозволу",

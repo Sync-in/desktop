@@ -53,7 +53,6 @@
   "Server not found": "Ahụghị sava",
   "Server not reachable": "Enweghị ike iru sava",
   "Sync-in Server {{ version }} is required to connect.": "Iji jikọọ, ị ga-eji Sync-in Server {{ version }}.",
-  "Download {{ app }} {{ version }} to connect.": "Iji jikọọ, budata {{ app }} {{ version }}.",
   "Remove_Server_Warning": "A ga-ehichapụ ntọala niile nke sava <b>{{ server }}</b>. Kwenye na nhichapụ ahụ!",
   "Wrong login or password": "Aha nbanye ma ọ bụ okwuntughe ezighi ezi",
   "Missing permission": "Ikikere adịghị",

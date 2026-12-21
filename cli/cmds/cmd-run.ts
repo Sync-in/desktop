@@ -19,15 +19,10 @@ export function registerRunCommand(program: Command): void {
         if (options.debug) {
           setLevelLogger('debug')
         }
-        await new RunManager().run(
-          { server: options.server, paths: options.path?.map((value) => parseNameOrId(value)) },
-          options.report,
-          options.async,
-          (message) => {
-            console.error(message)
-            process.exitCode = 1
-          }
-        )
+        await new RunManager().run({ server: options.server, paths: options.path }, options.report, options.async, (message) => {
+          console.error(message)
+          process.exitCode = 1
+        })
       } catch (error) {
         console.error(error)
       }

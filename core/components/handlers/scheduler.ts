@@ -13,9 +13,9 @@ export class Scheduler {
   private readonly checkQueueInterval = 60000 // ms
   private readonly timeValues = { second: 1, minute: 60, hour: 3600, day: 86400 }
   private readonly appEvents: EventEmitter
-  private jobs: Record<number, { id: number; name: string; unit: string; value: number; interval: any }[]> = {} // key => Server.id
-  private queue: Record<number, number[]> = {} // key => Server.id
-  private active: Record<number, number[]> = {}
+  private jobs: Record<number, { id: string; name: string; unit: string; value: number; interval: any }[]> = {} // key => Server.id
+  private queue: Record<number, string[]> = {} // key => Server.id
+  private active: Record<number, string[]> = {}
   private runner = null
   private logger: Logger
   private bootIsDone = false
@@ -85,11 +85,11 @@ export class Scheduler {
     }
   }
 
-  private setJobInterval(serverId: number, syncPathId: number, interval: number) {
+  private setJobInterval(serverId: number, syncPathId: string, interval: number) {
     return setInterval(this.addToQueue.bind(this), interval - 1000, serverId, syncPathId)
   }
 
-  private addToQueue(serverId: number, syncPathId: number) {
+  private addToQueue(serverId: number, syncPathId: string) {
     this.logger.info(`add to queue - ${serverId}:${syncPathId}`)
     if (this.queue[serverId]) {
       if (this.queue[serverId].indexOf(syncPathId) === -1) {
@@ -100,10 +100,10 @@ export class Scheduler {
     }
   }
 
-  private removeFromQueue(serverId: number, syncPathId: number) {
+  private removeFromQueue(serverId: number, syncPathId: string) {
     if (this.queue[serverId]) {
       this.logger.info(`remove from queue - ${serverId}:${syncPathId}`)
-      this.queue[serverId] = this.queue[serverId].filter((sid: number) => sid !== syncPathId)
+      this.queue[serverId] = this.queue[serverId].filter((sid) => sid !== syncPathId)
     }
   }
 
@@ -149,7 +149,7 @@ export class Scheduler {
     }
   }
 
-  private onSync(serverId: number, syncPathId: number, state: boolean) {
+  private onSync(serverId: number, syncPathId: string, state: boolean) {
     if (state) {
       this.logger.info(`add to active - ${serverId}:${syncPathId}`)
       if (this.active[serverId]) {

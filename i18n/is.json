@@ -55,7 +55,6 @@
   "Server not found": "Þjónn fannst ekki",
   "Server not reachable": "Ekki næst samband við þjóninn",
   "Sync-in Server {{ version }} is required to connect.": "Til að tengjast þarf Sync-in Server {{ version }}.",
-  "Download {{ app }} {{ version }} to connect.": "Til að tengjast skaltu hlaða niður {{ app }} {{ version }}.",
   "Remove_Server_Warning": "Öllum stillingum fyrir þjóninn <b>{{ server }}</b> verður eytt. Staðfestu eyðinguna!",
   "Wrong login or password": "Rangt notandanafn eða lykilorð",
   "Missing permission": "Heimild vantar",

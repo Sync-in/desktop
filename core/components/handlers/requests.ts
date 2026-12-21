@@ -13,7 +13,7 @@ import { buffer } from 'node:stream/consumers'
 import { AxiosExtendedRequestConfig } from '../interfaces/request.interface'
 import { CONNECTION_ERRORS } from '../constants/errors'
 import type { SyncClientTokenResponse } from '../interfaces/sync-client-auth.interface'
-import { parseTransfersCapability } from '../utils/upload-session'
+import { parseMaxUploadChunkSize } from '../utils/upload-session'
 
 const logger = getLogger('Http')
 
@@ -194,7 +194,8 @@ export class RequestsManager {
         token: this.server.authToken,
         info: genClientInfos()
       })
-      this.setTransfersCapability(r.data)
+      // The initial token response carries the transfer limit. Token refresh keeps the loaded value.
+      this.server.maxUploadChunkSize = parseMaxUploadChunkSize(r.data.server?.files?.transfers?.maxChunkSize)
       this.setToken(r.data)
       this.countFailedTokenReq = 0
       logger.debug('Access & Refresh Tokens OK')
@@ -260,10 +261,6 @@ export class RequestsManager {
     if (this.server.accessToken) {
       this.http.defaults.headers.common = { Authorization: `Bearer ${this.server.accessToken}` }
     }
-  }
-
-  private setTransfersCapability(response: SyncClientTokenResponse) {
-    this.server.transfers = parseTransfersCapability(response.capabilities?.transfers)
   }
 
   private isRefreshTokenIsExpired(): boolean {

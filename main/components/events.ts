@@ -16,6 +16,7 @@ import { formatSyncServerError, genClientInfos, getDirectorySize } from '../../c
 import { THEMES } from '../constants/windows'
 import type { SyncClientAuth, SyncClientAuthRegistration, SyncClientRegistration } from '../../core/components/interfaces/sync-client-auth.interface'
 import { SyncTransfer } from '@sync-in-desktop/core/components/interfaces/sync-transfer.interface'
+import type { SyncTransferLog } from '../interfaces/sync-transfer-log.interface'
 import { IpcMainEventServer, IpcMainInvokeEventServer } from '../interfaces/ipc-main-event.interface'
 import { THEME } from '../constants/themes'
 import { SERVER_ACTION, SERVER_SCHEDULER_STATE } from '../../core/components/constants/server'
@@ -125,8 +126,10 @@ export class EventsManager {
         this.syncSchedulerOnAction(ev, action, state)
     )
     ipcMain.handle(REMOTE_RENDERER.SYNC.ERRORS, (ev: IpcMainInvokeEventServer) => this.listSyncsWithErrors(ev))
-    ipcMain.handle(REMOTE_RENDERER.SYNC.TRANSFER_LOGS, async (ev: IpcMainInvokeEventServer, action: string, syncPathId: number, query: string) =>
-      this.onSyncTransferLogs(ev, action, syncPathId, query)
+    ipcMain.handle(
+      REMOTE_RENDERER.SYNC.TRANSFER_LOGS,
+      async (ev: IpcMainInvokeEventServer, action: string, syncPathId: string | null, query: string) =>
+        this.onSyncTransferLogs(ev, action, syncPathId, query)
     )
     ipcMain.handle(REMOTE_RENDERER.OIDC.START_LOOPBACK, async (ev: IpcMainInvokeEventServer): Promise<{ redirectPort: number }> => {
       const server = this.viewsManager.getServerFromVerifiedSender(ev)
@@ -402,9 +405,14 @@ export class EventsManager {
       .map((s: SyncPath) => ({ syncPathId: s.id, lastErrors: s.lastErrors, mainError: s.mainError }))
   }
 
-  private async onSyncTransferLogs(ev: IpcMainInvokeEventServer, action: string, syncPathId: number, query: string): Promise<SyncTransfer[] | void> {
+  private async onSyncTransferLogs(
+    ev: IpcMainInvokeEventServer,
+    action: string,
+    syncPathId: string | null,
+    query: string
+  ): Promise<SyncTransferLog[] | void> {
     const server = this.viewsManager.getServerFromVerifiedSender(ev)
-    const transfersLogs: TransfersLogs = new TransfersLogs(server.id, syncPathId, query)
+    const transfersLogs = new TransfersLogs(server, syncPathId, query)
     if (action === 'get') {
       return await transfersLogs.get()
     } else if (action === 'delete') {

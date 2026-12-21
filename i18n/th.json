@@ -52,7 +52,6 @@
   "Server not found": "ไม่พบเซิร์ฟเวอร์",
   "Server not reachable": "ไม่สามารถเข้าถึงเซิร์ฟเวอร์ได้",
   "Sync-in Server {{ version }} is required to connect.": "ต้องใช้ Sync-in Server {{ version }} เพื่อเชื่อมต่อ",
-  "Download {{ app }} {{ version }} to connect.": "ดาวน์โหลด {{ app }} {{ version }} เพื่อเชื่อมต่อ",
   "Remove_Server_Warning": "การตั้งค่าทั้งหมดของเซิร์ฟเวอร์ <b>{{ server }}</b> จะถูกลบ โปรดยืนยันการลบ!",
   "Wrong login or password": "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง",
   "Missing permission": "ไม่มีสิทธิ์ที่จำเป็น",

@@ -4,12 +4,12 @@ import { FilesParser } from '../handlers/parser'
 import { Report } from '../handlers/report'
 
 export class SyncInstance {
-  syncPathId: number
+  syncPathId: string
   req: RequestsManager
   instance: Sync | FilesParser | Report
   reportOnly = false
 
-  constructor(syncPathId: number, req: RequestsManager, reportOnly = false) {
+  constructor(syncPathId: string, req: RequestsManager, reportOnly = false) {
     this.syncPathId = syncPathId
     this.req = req
     this.reportOnly = reportOnly

@@ -52,7 +52,6 @@
   "Server not found": "Servilo ne trovita",
   "Server not reachable": "Servilo ne atingebla",
   "Sync-in Server {{ version }} is required to connect.": "Por konektiĝi necesas Sync-in Server {{ version }}.",
-  "Download {{ app }} {{ version }} to connect.": "Por konektiĝi, elŝutu version {{ version }} de {{ app }}.",
   "Remove_Server_Warning": "Ĉiuj agordoj de la servilo <b>{{ server }}</b> estos forigitaj. Konfirmu la forigon!",
   "Wrong login or password": "Malĝusta uzantnomo aŭ pasvorto",
   "Missing permission": "Mankas permeso",

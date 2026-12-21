@@ -55,7 +55,6 @@
   "Server not found": "Сервер табылмады",
   "Server not reachable": "Серверге қол жеткізу мүмкін емес",
   "Sync-in Server {{ version }} is required to connect.": "Қосылу үшін Sync-in Server {{ version }} нұсқасы қажет.",
-  "Download {{ app }} {{ version }} to connect.": "Қосылу үшін {{ app }} {{ version }} нұсқасын жүктеп алыңыз.",
   "Remove_Server_Warning": "<b>{{ server }}</b> серверінің барлық баптаулары жойылады. Жоюды растаңыз!",
   "Wrong login or password": "Пайдаланушы аты немесе пароль қате",
   "Missing permission": "Қажетті рұқсат жоқ",

@@ -58,7 +58,7 @@ function restoreListeners(snapshot: ReturnType<typeof listenerSnapshot>) {
   }
 }
 
-function activeSyncManager(serverId: number, syncPathId: number) {
+function activeSyncManager(serverId: number, syncPathId: string) {
   const stop = vi.fn()
   const cleanOnExit = vi.fn()
   const manager = new SyncManager(new Server({ id: serverId, name: `server-${serverId}` }))
@@ -77,7 +77,7 @@ function activeSyncManager(serverId: number, syncPathId: number) {
 
 function sizeSyncManager() {
   const syncPath = new SyncPath({
-    id: 10,
+    id: '10',
     name: 'path',
     localPath: '/tmp/path',
     remotePath: 'personal/path',
@@ -95,8 +95,8 @@ function mockParsedSizes(localSize = 12, remoteSize = 8) {
   vi.spyOn(RequestsManager.prototype, 'ensureAccessToken').mockResolvedValue(undefined)
   vi.spyOn(RequestsManager.prototype, 'cleanOnExit').mockImplementation(() => undefined)
   vi.spyOn(FilesParser.prototype, 'run').mockImplementation(async function () {
-    this.curSnap.local.set('local.bin', [false, localSize, 10, 1, null])
-    this.curSnap.remote.set('remote.bin', [false, remoteSize, 10, 2, null])
+    this.curSnap.local.set('local.bin', [false, localSize, 10, '1', null])
+    this.curSnap.remote.set('remote.bin', [false, remoteSize, 10, '2', null])
   })
 }
 
@@ -114,7 +114,7 @@ describe('RunManager lifecycle events', () => {
         transfers.push(
           new TransfersManager({
             server: { id: index + 1, name: `server-${index + 1}` },
-            path: { id: index + 1, name: `path-${index + 1}` }
+            path: { id: String(index + 1), name: `path-${index + 1}` }
           })
         )
       }
@@ -132,13 +132,13 @@ describe('RunManager lifecycle events', () => {
     const snapshot = listenerSnapshot()
     try {
       const runManager = new RunManager()
-      const first = activeSyncManager(1, 10)
-      const second = activeSyncManager(2, 20)
+      const first = activeSyncManager(1, '9007199254740993')
+      const second = activeSyncManager(2, '20')
       const syncManagers = (runManager as any).syncManagers as Set<SyncManager>
       syncManagers.add(first.manager)
       syncManagers.add(second.manager)
 
-      coreEvents.emit(CORE.SYNC_STOP, { server: 1, paths: [10] }, false)
+      coreEvents.emit(CORE.SYNC_STOP, { server: 1, paths: ['9007199254740993'] }, false)
 
       expect(first.stop).toHaveBeenCalledOnce()
       expect(first.cleanOnExit).toHaveBeenCalledOnce()
@@ -156,28 +156,25 @@ describe('RunManager lifecycle events', () => {
   })
 
   it.each([
-    { failure: null, label: 'legacy success', data: { server: 'sync-in' } },
-    { failure: null, label: 'success', data: { server: 'sync-in', syncProtocol: 2 } },
-    { failure: new Error('sync failed'), label: 'error', data: { server: 'sync-in', syncProtocol: 2 } }
-  ])('removes completed managers from the active registry after $label', async ({ failure, data }) => {
+    { failure: null, label: 'success', storedPathId: 42, selector: '42' },
+    { failure: new Error('sync failed'), label: 'error', storedPathId: '9007199254740993', selector: '9007199254740993' }
+  ])('removes completed managers from the active registry after $label', async ({ failure, storedPathId, selector }) => {
     const snapshot = listenerSnapshot()
     try {
-      const syncPath = new SyncPath({
-        id: 10,
-        name: 'path',
-        localPath: '/tmp/path',
-        remotePath: 'remote',
-        mode: SYNC_MODE.UPLOAD
+      const server = new Server({
+        id: 1,
+        name: 'server',
+        url: 'https://server.test',
+        syncPaths: [{ id: storedPathId, name: 'path', localPath: '/tmp/path', remotePath: 'remote', mode: SYNC_MODE.UPLOAD }]
       })
-      const server = new Server({ id: 1, name: 'server', url: 'https://server.test', syncPaths: [] })
-      server.syncPaths = [syncPath]
       const runManager = new RunManager()
       Object.assign(runManager, {
         getServers: () => [server],
         updatePaths: vi.fn().mockResolvedValue(undefined)
       })
-      const handshake = vi.spyOn(axios, 'get').mockResolvedValue({ status: 200, data })
-      vi.spyOn(SyncManager.prototype, 'run').mockImplementation(async function () {
+      const handshake = vi.spyOn(axios, 'get').mockResolvedValue({ status: 200, data: { server: 'sync-in', syncProtocol: 3 } })
+      vi.spyOn(SyncManager.prototype, 'run').mockImplementation(async function (syncPaths) {
+        expect(syncPaths.map((path) => path.id)).toEqual([selector])
         expect((runManager as any).syncManagers.has(this)).toBe(true)
         expect((runManager as any).currentSyncs).toHaveLength(1)
         if (failure) {
@@ -186,9 +183,9 @@ describe('RunManager lifecycle events', () => {
       })
 
       if (failure) {
-        await expect(runManager.run({ server: 1, paths: [10] }, true)).rejects.toBe(failure)
+        await expect(runManager.run({ server: 1, paths: [selector] }, true)).rejects.toBe(failure)
       } else {
-        await expect(runManager.run({ server: 1, paths: [10] }, true)).resolves.toBeUndefined()
+        await expect(runManager.run({ server: 1, paths: [selector] }, true)).resolves.toBeUndefined()
       }
 
       expect(handshake).toHaveBeenCalledExactlyOnceWith(API.HANDSHAKE, expect.objectContaining({ baseURL: server.url, timeout: 3000 }))
@@ -200,21 +197,41 @@ describe('RunManager lifecycle events', () => {
     }
   })
 
+  it.each(['9007199254740993', '18446744073709551616', '0042'])('treats the digits-only selector %s as an exact ID', async (selector) => {
+    const snapshot = listenerSnapshot()
+    try {
+      const server = new Server({ id: 1, name: 'server', url: 'https://server.test', syncPaths: [{ id: '42', name: selector }] })
+      const runManager = new RunManager()
+      Object.assign(runManager, { getServers: () => [server], updatePaths: vi.fn().mockResolvedValue(undefined) })
+      const handshake = vi.spyOn(axios, 'get').mockResolvedValue({ status: 200, data: { server: 'sync-in', syncProtocol: 3 } })
+      const run = vi.spyOn(SyncManager.prototype, 'run').mockResolvedValue(undefined)
+
+      await runManager.run({ server: 1, paths: [selector] }, true)
+
+      expect(handshake).not.toHaveBeenCalled()
+      expect(run).not.toHaveBeenCalled()
+    } finally {
+      vi.restoreAllMocks()
+      restoreListeners(snapshot)
+    }
+  })
+
   it.each([
-    { label: 'v3', data: { server: 'sync-in', syncProtocol: 3 } },
+    { label: 'missing', data: { server: 'sync-in' } },
+    { label: 'v2', data: { server: 'sync-in', syncProtocol: 2 } },
     { label: 'null', data: { server: 'sync-in', syncProtocol: null } },
     { label: 'unsupported', data: { server: 'sync-in', syncProtocol: 4 } }
   ])('skips path reconciliation when the Sync protocol is $label', async ({ data }) => {
     const snapshot = listenerSnapshot()
     try {
-      const server = new Server({ id: 1, name: 'server', url: 'https://server.test', syncPaths: [{ id: 10, name: 'path' }] })
+      const server = new Server({ id: 1, name: 'server', url: 'https://server.test', syncPaths: [{ id: '10', name: 'path' }] })
       const runManager = new RunManager()
       const updatePaths = vi.fn()
       const onIncompatibleProtocol = vi.fn()
       Object.assign(runManager, { getServers: () => [server], updatePaths })
       vi.spyOn(axios, 'get').mockResolvedValue({ status: 200, data })
 
-      await runManager.run({ server: 1, paths: [10] }, true, true, onIncompatibleProtocol)
+      await runManager.run({ server: 1, paths: ['10'] }, true, true, onIncompatibleProtocol)
 
       expect(updatePaths).not.toHaveBeenCalled()
       expect(onIncompatibleProtocol).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(server.url))
@@ -232,8 +249,8 @@ describe('SyncManager path sizes', () => {
     mockParsedSizes()
     vi.spyOn(Report.prototype, 'run').mockImplementation(async function () {
       const parser = Reflect.get(this, 'diff').fParser as FilesParser
-      parser.curSnap.local.set('report-local-alias.bin', [false, 100, 10, 3, null])
-      parser.curSnap.remote.set('report-remote-alias.bin', [false, 200, 10, 4, null])
+      parser.curSnap.local.set('report-local-alias.bin', [false, 100, 10, '3', null])
+      parser.curSnap.remote.set('report-remote-alias.bin', [false, 200, 10, '4', null])
     })
 
     try {

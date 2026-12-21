@@ -52,7 +52,6 @@
   "Server not found": "ບໍ່ພົບເຊີບເວີ",
   "Server not reachable": "ບໍ່ສາມາດເຂົ້າເຖິງເຊີບເວີໄດ້",
   "Sync-in Server {{ version }} is required to connect.": "ຕ້ອງໃຊ້ Sync-in Server {{ version }} ເພື່ອເຊື່ອມຕໍ່.",
-  "Download {{ app }} {{ version }} to connect.": "ເພື່ອເຊື່ອມຕໍ່, ກະລຸນາດາວໂຫຼດ {{ app }} {{ version }}.",
   "Remove_Server_Warning": "ການຕັ້ງຄ່າທັງໝົດຂອງເຊີບເວີ <b>{{ server }}</b> ຈະຖືກລຶບ. ກະລຸນາຢືນຢັນການລຶບ!",
   "Wrong login or password": "ຊື່ເຂົ້າລະບົບ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ",
   "Missing permission": "ບໍ່ມີສິດທີ່ຈຳເປັນ",

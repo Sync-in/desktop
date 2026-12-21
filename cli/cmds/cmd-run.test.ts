@@ -37,16 +37,16 @@ describe('run command', () => {
     expect(mocks.run).toHaveBeenCalledWith({ server: undefined, paths: undefined }, false, false, expect.any(Function))
   })
 
-  it('parses names and numeric identifiers from a variadic path option', async () => {
-    await createProgram().parseAsync(['run', '--server', '7', '--path', '1', 'photos', '2', '--report'], { from: 'user' })
+  it('passes names and decimal identifiers from a variadic path option as strings', async () => {
+    await createProgram().parseAsync(['run', '--server', '7', '--path', '42', 'photos', '9007199254740993', '--report'], { from: 'user' })
 
-    expect(mocks.run).toHaveBeenCalledWith({ server: 7, paths: [1, 'photos', 2] }, true, false, expect.any(Function))
+    expect(mocks.run).toHaveBeenCalledWith({ server: 7, paths: ['42', 'photos', '9007199254740993'] }, true, false, expect.any(Function))
   })
 
   it('accumulates repeated path options', async () => {
     await createProgram().parseAsync(['run', '-p', '1', 'photos', '-p', '2', 'documents'], { from: 'user' })
 
-    expect(mocks.run).toHaveBeenCalledWith({ server: undefined, paths: [1, 'photos', 2, 'documents'] }, false, false, expect.any(Function))
+    expect(mocks.run).toHaveBeenCalledWith({ server: undefined, paths: ['1', 'photos', '2', 'documents'] }, false, false, expect.any(Function))
   })
 
   it('enables debug logging before running asynchronously', async () => {
@@ -58,7 +58,7 @@ describe('run command', () => {
 
   it('writes protocol refusals to stderr and exits with an error', async () => {
     const previousExitCode = process.exitCode
-    const message = 'Connection https://server.test: Sync-in CLI 3.x is required to connect.'
+    const message = 'Connection https://server.test: Sync-in Server 3.x is required to connect.'
     const stderr = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     try {
       process.exitCode = 0

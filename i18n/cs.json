@@ -52,7 +52,6 @@
   "Server not found": "Server nebyl nalezen",
   "Server not reachable": "Server není dostupný",
   "Sync-in Server {{ version }} is required to connect.": "K připojení je potřeba Sync-in Server {{ version }}.",
-  "Download {{ app }} {{ version }} to connect.": "Chcete-li se připojit, stáhněte si {{ app }} ve verzi {{ version }}.",
   "Remove_Server_Warning": "Všechna nastavení serveru <b>{{ server }}</b> budou odstraněna. Potvrďte odstranění!",
   "Wrong login or password": "Nesprávné přihlašovací jméno nebo heslo",
   "Missing permission": "Chybí oprávnění",

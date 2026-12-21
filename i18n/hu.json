@@ -55,7 +55,6 @@
   "Server not found": "A szerver nem található",
   "Server not reachable": "A szerver nem érhető el",
   "Sync-in Server {{ version }} is required to connect.": "A csatlakozáshoz Sync-in Server {{ version }} szükséges.",
-  "Download {{ app }} {{ version }} to connect.": "A csatlakozáshoz töltse le a {{ app }} {{ version }} verzióját.",
   "Remove_Server_Warning": "A(z) <b>{{ server }}</b> szerver összes beállítása törlődik. Erősítse meg a törlést!",
   "Wrong login or password": "Hibás felhasználónév vagy jelszó",
   "Missing permission": "Hiányzó engedély",

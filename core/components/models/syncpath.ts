@@ -7,11 +7,12 @@ import { SyncPathSettings } from '../interfaces/sync-path-settings.interface'
 import { SYNC_PATH_PERMISSION } from '../constants/paths'
 import type { SyncTransfer } from '../interfaces/sync-transfer.interface'
 import { CONFLICT_MODE, DIFF_MODE, SYNC_MODE } from '../constants/diff'
+import { SYNC_PROTOCOL_VERSION } from '../constants/auth'
 
 export const snapshotSides = ['l', 'r', 'i']
 
 export class SyncPath {
-  id = 0
+  id: string
   name: string
   localPath: string
   remotePath: string
@@ -32,7 +33,7 @@ export class SyncPath {
   filters: string[]
 
   constructor(data: any, add = false) {
-    this.id = data.id || this.id
+    this.id = data.id ? String(data.id) : ''
     this.name = data.name || this.name
     this.localPath = data.localPath
     this.remotePath = data.remotePath
@@ -132,8 +133,9 @@ export class SyncPath {
     return SYMBOLS[SIDE.REMOTE]
   }
 
-  getSnapshotPath(side: string, serverId: number): string {
-    return path.join(SNAPSHOTS_PATH, `${side}_${serverId}_${this.id}.json`)
+  getSnapshotPath(side: string, serverId: number, legacy = false): string {
+    const versionSuffix = legacy ? '' : `.v${SYNC_PROTOCOL_VERSION}`
+    return path.join(SNAPSHOTS_PATH, `${side}_${serverId}_${this.id}${versionSuffix}.json`)
   }
 
   localRealPathFrom(filePath: string): string {
@@ -156,8 +158,9 @@ export class SyncPath {
   }
 
   async removeSnapShots(serverId: number) {
-    for (const snapshotPath of snapshotSides.map((side) => this.getSnapshotPath(side, serverId))) {
-      await fs.rm(snapshotPath, { force: true })
+    for (const side of snapshotSides) {
+      await fs.rm(this.getSnapshotPath(side, serverId, true), { force: true })
+      await fs.rm(this.getSnapshotPath(side, serverId), { force: true })
     }
   }
 
@@ -207,12 +210,6 @@ export class SyncPath {
       'remotePath',
       'permissions'
     ]
-  }
-
-  update(data: any) {
-    for (const [k, v] of Object.entries(data)) {
-      this[k] = v
-    }
   }
 
   settings(): SyncPathSettings {

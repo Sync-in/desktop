@@ -54,7 +54,6 @@
   "Server not found": "サーバーが見つかりません",
   "Server not reachable": "サーバーに接続できません",
   "Sync-in Server {{ version }} is required to connect.": "接続するには Sync-in Server {{ version }} が必要です。",
-  "Download {{ app }} {{ version }} to connect.": "接続するには、{{ app }} {{ version }} をダウンロードしてください。",
   "Remove_Server_Warning": "サーバー <b>{{ server }}</b> のすべての設定が削除されます。削除を確認してください！",
   "Wrong login or password": "ログイン名またはパスワードが間違っています",
   "Missing permission": "権限がありません",

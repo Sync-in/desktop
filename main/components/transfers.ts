@@ -1,42 +1,33 @@
-import { ServersManager } from '../../core/components/handlers/servers'
+import type { Server } from '../../core/components/models/server'
 import fs from 'node:fs/promises'
 import readline from 'node:readline'
 import { setMimeType, sortObjsByDate } from './utils'
 import { createReadStream, existsSync } from 'node:fs'
-import type { SyncTransfer } from '@sync-in-desktop/core/components/interfaces/sync-transfer.interface'
 import { DEFAULT_HIGH_WATER_MARK } from '@sync-in-desktop/core/components/constants/handlers'
+import type { SyncTransferLog, SyncTransferLogFile } from '../interfaces/sync-transfer-log.interface'
 
 export class TransfersLogs {
-  private maxLines = 1000
+  private readonly maxLines = 1000
   private readonly searchTerms: string[]
-  private syncPaths: any[] = []
-  private logs: any[] = []
+  private readonly syncPaths: SyncTransferLogFile[]
 
-  constructor(serverId: number, syncPathId: number, query: string) {
+  constructor(server: Server, syncPathId: string | null, query: string) {
     this.searchTerms = query ? [...new Set(query.toLowerCase().trim().split(/\s+/).filter(Boolean))] : []
-    const server = ServersManager.find(serverId)
     if (syncPathId) {
       const syncPath = server.syncPaths.find((s) => s.id === syncPathId)
-      this.syncPaths.push({ id: syncPath.id, name: syncPath.name, log: syncPath.getLogsPath(server.id) })
+      this.syncPaths = [{ id: syncPath.id, name: syncPath.name, log: syncPath.getLogsPath(server.id) }]
     } else {
       this.syncPaths = server.syncPaths.map((s) => ({ id: s.id, name: s.name, log: s.getLogsPath(server.id) }))
     }
   }
 
-  async get(): Promise<SyncTransfer[]> {
-    this.syncPaths = this.syncPaths.filter((syncPath: any) => existsSync(syncPath.log))
-    if (!this.syncPaths.length) {
-      return this.logs
-    }
-    const logs: SyncTransfer[] = []
-    for (const arrayOfLogs of await Promise.all(this.syncPaths.map((logFile: string) => this.readLogs(logFile)))) {
-      logs.push(...arrayOfLogs)
-    }
+  async get(): Promise<SyncTransferLog[]> {
+    const existingLogs = this.syncPaths.filter((syncPath) => existsSync(syncPath.log))
+    const logs = (await Promise.all(existingLogs.map((syncPath) => this.readLogs(syncPath)))).flat()
     sortObjsByDate(logs, 'timestamp')
-    if (logs.length > this.maxLines) {
-      logs.splice(-(logs.length - this.maxLines))
-    }
-    return logs.map((l: SyncTransfer) => setMimeType(l))
+    const latestLogs = logs.slice(0, this.maxLines)
+    latestLogs.forEach(setMimeType)
+    return latestLogs
   }
 
   async delete() {
@@ -45,10 +36,9 @@ export class TransfersLogs {
     }
   }
 
-  private async readLogs(syncPath: any): Promise<SyncTransfer[]> {
+  private async readLogs(syncPath: SyncTransferLogFile): Promise<SyncTransferLog[]> {
     let nbLines = 0
-    let counter = 0
-    const lines = []
+    const lines: [lineNumber: number, line: string][] = []
     const rl = readline.createInterface({
       input: createReadStream(syncPath.log, { encoding: 'utf-8', highWaterMark: DEFAULT_HIGH_WATER_MARK }),
       terminal: false,
@@ -57,18 +47,16 @@ export class TransfersLogs {
     for await (const line of rl) {
       nbLines++
       if (line.includes('file') && this.matchesSearch(line)) {
-        lines.unshift([`${syncPath.id}${nbLines}`, line])
-        counter++
-        if (counter > this.maxLines * 2) {
-          lines.splice(-this.maxLines)
-          counter = lines.length
+        lines.push([nbLines, line])
+        if (lines.length > this.maxLines * 2) {
+          lines.splice(0, lines.length - this.maxLines)
         }
       }
     }
-    if (lines.length > this.maxLines) {
-      lines.splice(-(lines.length - this.maxLines))
-    }
-    return lines.map(([id, line]) => ({ ...{ id: Number(id), syncPathName: syncPath.name }, ...JSON.parse(line) }))
+    return lines
+      .slice(-this.maxLines)
+      .reverse()
+      .map(([lineNumber, line]) => ({ syncPathName: syncPath.name, ...JSON.parse(line), id: `${syncPath.id}:${lineNumber}` }))
   }
 
   private matchesSearch(line: string): boolean {

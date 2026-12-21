@@ -19,8 +19,7 @@ export enum F_STAT {
   SIZE = 1,
   MTIME = 2,
   INO = 3,
-  CHECKSUM = 4,
-  INCOMPLETE_SIZE = 5
+  CHECKSUM = 4
 }
 
 export enum F_SPECIAL_STAT {

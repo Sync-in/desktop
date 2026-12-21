@@ -1,6 +1,5 @@
 import { F_STAT } from '../constants/handlers'
 import { SYNC_UPLOAD_SESSION_ID_PATTERN, SYNC_UPLOAD_SESSION_MIN_CHUNK_SIZE } from '../constants/requests'
-import type { SyncTransfersCapability } from '../interfaces/sync-client-auth.interface'
 import type { SyncFileStats } from '../interfaces/sync-diff.interface'
 import type { SyncUploadSessionRecord } from '../interfaces/sync-upload-session.interface'
 
@@ -16,9 +15,7 @@ export function isUploadSessionRecord(value: unknown): value is SyncUploadSessio
     typeof session.chunkSize === 'number' &&
     Number.isSafeInteger(session.chunkSize) &&
     session.chunkSize > 0 &&
-    typeof session.ino === 'number' &&
-    Number.isSafeInteger(session.ino) &&
-    session.ino >= 0 &&
+    (session.ino === null || typeof session.ino === 'string') &&
     (session.method === 'post' || session.method === 'put') &&
     typeof session.mtime === 'number' &&
     Number.isSafeInteger(session.mtime) &&
@@ -31,24 +28,17 @@ export function isUploadSessionRecord(value: unknown): value is SyncUploadSessio
 
 export function uploadSessionMatchesFileStats(session: SyncUploadSessionRecord, stats: SyncFileStats, matchInode = false): boolean {
   return (
-    (!matchInode || session.ino === stats[F_STAT.INO]) &&
+    (!matchInode || (session.ino !== null && session.ino === stats[F_STAT.INO])) &&
     session.size === stats[F_STAT.SIZE] &&
     session.mtime === stats[F_STAT.MTIME] &&
     session.checksum === stats[F_STAT.CHECKSUM]
   )
 }
 
-export function parseTransfersCapability(value: unknown): SyncTransfersCapability | undefined {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
-  const capability = value as Partial<SyncTransfersCapability>
-  // Presence advertises upload sessions; only the operational chunk-size contract still needs validation.
-  if (capability.maxChunkSize === null) return { maxChunkSize: null }
-  if (
-    typeof capability.maxChunkSize !== 'number' ||
-    !Number.isSafeInteger(capability.maxChunkSize) ||
-    capability.maxChunkSize < SYNC_UPLOAD_SESSION_MIN_CHUNK_SIZE
-  ) {
-    return undefined
+export function parseMaxUploadChunkSize(value: unknown): number | null | undefined {
+  if (value === null) return null
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= SYNC_UPLOAD_SESSION_MIN_CHUNK_SIZE) {
+    return value
   }
-  return { maxChunkSize: capability.maxChunkSize }
+  return undefined
 }

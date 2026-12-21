@@ -4,16 +4,18 @@ import fs from 'node:fs/promises'
 import { constants, createReadStream, createWriteStream, existsSync, readFileSync, type Stats, writeFileSync } from 'node:fs'
 import fse from 'fs-extra'
 import { ENVIRONMENT, HAS_TTY, IS_WINDOWS } from '../../constants'
-import { SYNC_CLIENT_TYPE, SYNC_CLIENT_UPGRADE_PROTOCOL_VERSION, SYNC_SERVER_REQUIRED_VERSION } from '../constants/auth'
-import { SYNC_CLIENT_DOWNLOAD_REQUIRED_ERROR, SYNC_SERVER_VERSION_REQUIRED_ERROR } from '../constants/errors'
-import { DEFAULT_HIGH_WATER_MARK, SYNC_CHECKSUM_ALG } from '../constants/handlers'
+import { SYNC_SERVER_REQUIRED_VERSION } from '../constants/auth'
+import { SYNC_SERVER_VERSION_REQUIRED_ERROR } from '../constants/errors'
+import { DEFAULT_HIGH_WATER_MARK, F_STAT, SYNC_CHECKSUM_ALG } from '../constants/handlers'
 import type { TransferProgress } from '../handlers/transfers'
 import type { SyncClientInfo } from '../interfaces/sync-client-info.interface'
 import crypto, { type Hash } from 'node:crypto'
-import type { SyncFileStats } from '../interfaces/sync-diff.interface'
+import type { SyncFileStats, SyncSnapShot } from '../interfaces/sync-diff.interface'
 import type { ThrottledFunction } from '../interfaces/throttled.interface'
 import type { SyncFileChunkChecksums } from '../interfaces/sync-upload-session.interface'
+import type { SyncPath } from '../models/syncpath'
 import { NormalizedMap } from './normalizedMap'
+import { normalizeSnapshotInode } from './sync-inode'
 import { pipeline } from 'node:stream/promises'
 import { Readable } from 'node:stream'
 
@@ -155,25 +157,41 @@ export function genClientInfos(): SyncClientInfo {
 }
 
 export function formatSyncServerError(message: string, translate?: (key: string) => string): string {
-  if (message === SYNC_SERVER_VERSION_REQUIRED_ERROR) {
-    return (translate?.(message) ?? message).replace('{{ version }}', SYNC_SERVER_REQUIRED_VERSION)
-  }
-  if (message === SYNC_CLIENT_DOWNLOAD_REQUIRED_ERROR) {
-    const version = `${SYNC_CLIENT_UPGRADE_PROTOCOL_VERSION}.x`
-    if (ENVIRONMENT.appName === SYNC_CLIENT_TYPE.CLI) {
-      return `Sync-in CLI ${version} is required to connect. Run with --update to install the latest stable release.`
-    }
-    return (translate?.(message) ?? message).replace('{{ app }}', 'Sync-in Desktop').replace('{{ version }}', version)
-  }
-  return message
+  if (message !== SYNC_SERVER_VERSION_REQUIRED_ERROR) return message
+  return (translate?.(message) ?? message).replace('{{ version }}', SYNC_SERVER_REQUIRED_VERSION)
 }
 
-export function convertMapToJSON(map: NormalizedMap<string, any[]>): string {
-  return JSON.stringify([...map])
+export function serializeSyncSnapshot(snapshot: SyncSnapShot): string {
+  return JSON.stringify([...snapshot])
 }
 
-export function convertJSONToMap(json: string): NormalizedMap<string, SyncFileStats> {
-  return new NormalizedMap(JSON.parse(json))
+export function parseSyncSnapshot(json: string, legacy: boolean): SyncSnapShot {
+  const snapshot = JSON.parse(json)
+  if (legacy) {
+    return migrateSnapshotEntries(snapshot)
+  }
+  return new NormalizedMap<string, SyncFileStats>(snapshot)
+}
+
+export function migrateSnapshotEntries(entries?: readonly (readonly [string, SyncFileStats | null])[] | null): SyncSnapShot {
+  const snapshot = new NormalizedMap<string, SyncFileStats>()
+  for (const [filePath, fileStats] of entries ?? []) {
+    if (!Array.isArray(fileStats) || fileStats.length <= F_STAT.CHECKSUM) continue
+    fileStats[F_STAT.INO] = normalizeSnapshotInode(fileStats[F_STAT.INO])
+    // Drop the former download offset after the five file metadata fields.
+    if (fileStats.length > 5) fileStats.length = 5
+    snapshot.set(filePath, fileStats)
+  }
+  return snapshot
+}
+
+export function getSyncMtime(timeNs: bigint): number {
+  // Match the millisecond rounding of fs.stat in number mode before rounding down to seconds.
+  const nanosecondsPerSecond = 1_000_000_000n
+  const remainder = timeNs % nanosecondsPerSecond
+  const nanoseconds = remainder < 0n ? remainder + nanosecondsPerSecond : remainder
+  const seconds = (timeNs - nanoseconds) / nanosecondsPerSecond
+  return Math.floor(Math.round(Number(seconds) * 1_000 + Number(nanoseconds) / 1_000_000) / 1_000)
 }
 
 export function streamStdout(content = '', color = 'green') {
@@ -282,6 +300,15 @@ export function findByNameOrID<T extends { id: number; name: string }>(nameOrID:
     e = store.find((s) => nameOrID === s.id)
   }
   return e
+}
+
+export function findSyncPathByNameOrId(selector: string, paths: SyncPath[]): SyncPath | undefined {
+  if (!selector) return undefined
+  if (/^\d+$/.test(selector)) {
+    return paths.find((path) => path.id === selector)
+  }
+  const name = selector.toLowerCase()
+  return paths.find((path) => path.name.toLowerCase() === name)
 }
 
 export function currentTimeStamp(): number {

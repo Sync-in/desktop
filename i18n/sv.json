@@ -52,7 +52,6 @@
   "Server not found": "Servern hittades inte",
   "Server not reachable": "Servern kan inte nås",
   "Sync-in Server {{ version }} is required to connect.": "Sync-in Server {{ version }} krävs för att ansluta.",
-  "Download {{ app }} {{ version }} to connect.": "Ladda ned {{ app }} {{ version }} för att ansluta.",
   "Remove_Server_Warning": "Alla inställningar för servern <b>{{ server }}</b> kommer att tas bort. Bekräfta borttagningen!",
   "Wrong login or password": "Felaktigt användarnamn eller lösenord",
   "Missing permission": "Behörighet saknas",

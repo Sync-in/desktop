@@ -9,7 +9,13 @@ import type { FilesParser } from './parser'
 type Entries = [string, SyncFileStats][]
 type Actions = Partial<Record<SIDE_STATE, any[]>>
 
-const stats = (size: number, mtime = 10, ino = 1, checksum: string | null = null, isDir = false): SyncFileStats => [isDir, size, mtime, ino, checksum]
+const stats = (size: number, mtime = 10, ino: number | null = 1, checksum: string | null = null, isDir = false): SyncFileStats => [
+  isDir,
+  size,
+  mtime,
+  ino === null ? null : String(ino),
+  checksum
+]
 
 const directory = (mtime = 10, ino = 1): SyncFileStats => stats(0, mtime, ino, null, true)
 
@@ -421,6 +427,21 @@ describe('DiffParser moves', () => {
       [SIDE_STATE.UPLOAD]: ['new.txt'],
       [SIDE_STATE.REMOTE_RM]: ['old.txt']
     })
+  })
+
+  it.each(['old.txt', 'new.txt'])('keeps separate actions when the previous inode at %s is unknown', async (previousPath) => {
+    const previous: Entries = [[previousPath, stats(4, 10, null)]]
+    const current = stats(4)
+
+    await expect(
+      diffActions({
+        mode: SYNC_MODE.UPLOAD,
+        local: [['new.txt', current]],
+        remote: [['old.txt', current]],
+        oldLocal: previous,
+        oldRemote: previous
+      })
+    ).resolves.toEqual({ [SIDE_STATE.UPLOAD]: ['new.txt'], [SIDE_STATE.REMOTE_RM]: ['old.txt'] })
   })
 
   it('prefers the matching moved-directory child when another removal has the same inode', async () => {

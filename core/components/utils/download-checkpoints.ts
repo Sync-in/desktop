@@ -11,13 +11,13 @@ export function getDownloadTmpDirectory(localRoot: string): string {
   return path.join(path.resolve(localRoot), INTERNAL_TEMPORARY_DIRECTORY)
 }
 
-export function getDownloadTmpPrefix(clientId: string, syncPathId: number): string {
+export function getDownloadTmpPrefix(clientId: string, syncPathId: string): string {
   if (!SYNC_CLIENT_ID_PATTERN.test(clientId)) throw new Error('Invalid Sync client identifier')
-  if (!Number.isSafeInteger(syncPathId) || syncPathId <= 0) throw new Error('Invalid Sync path identifier')
+  if (typeof syncPathId !== 'string' || !/^[1-9]\d*$/.test(syncPathId)) throw new Error('Invalid Sync path identifier')
   return `desktop-${clientId.toLowerCase()}-sync-path-${syncPathId}-download-`
 }
 
-export function getDownloadTmpPath(localRoot: string, clientId: string, syncPathId: number, filePath: string): string {
+export function getDownloadTmpPath(localRoot: string, clientId: string, syncPathId: string, filePath: string): string {
   if (typeof filePath !== 'string' || !filePath) throw new Error('Invalid download path')
   const transferId = crypto
     .createHash(SYNC_CHECKSUM_ALG)
@@ -30,7 +30,7 @@ export function isDownloadTmpFileName(fileName: string, prefix: string): boolean
   return fileName.startsWith(prefix) && DOWNLOAD_CHECKPOINT_SUFFIX_PATTERN.test(fileName.slice(prefix.length))
 }
 
-export async function cleanupDownloadTmpFiles(localRoot: string, clientId: string, syncPathId: number): Promise<void> {
+export async function cleanupDownloadTmpFiles(localRoot: string, clientId: string, syncPathId: string): Promise<void> {
   try {
     const temporaryDirectory = getDownloadTmpDirectory(localRoot)
     const temporaryPrefix = getDownloadTmpPrefix(clientId, syncPathId)

@@ -54,7 +54,6 @@
   "Server not found": "Server niet gevonden",
   "Server not reachable": "Server niet bereikbaar",
   "Sync-in Server {{ version }} is required to connect.": "Om verbinding te maken, is Sync-in Server {{ version }} vereist.",
-  "Download {{ app }} {{ version }} to connect.": "Download versie {{ version }} van {{ app }} om verbinding te maken.",
   "Remove_Server_Warning": "Alle configuraties voor de server <b>{{ server }}</b> zullen worden gewist. Verwijdering bevestigen!",
   "Wrong login or password": "Onjuiste inlognaam of wachtwoord",
   "Missing permission": "Machtiging ontbreekt",

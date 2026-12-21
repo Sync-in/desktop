@@ -53,7 +53,6 @@
   "Server not found": "Serverit ei leitud",
   "Server not reachable": "Server pole kättesaadav",
   "Sync-in Server {{ version }} is required to connect.": "Ühenduse loomiseks on nõutav Sync-in Server {{ version }}.",
-  "Download {{ app }} {{ version }} to connect.": "Ühenduse loomiseks laadige alla {{ app }}, versioon {{ version }}.",
   "Remove_Server_Warning": "Kõik serveri <b>{{ server }}</b> seadistused kustutatakse. Kinnita kustutamine!",
   "Wrong login or password": "Vale kasutajanimi või parool",
   "Missing permission": "Vajalik õigus puudub",

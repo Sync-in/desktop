@@ -14,7 +14,8 @@ import type {
   SyncUploadSessionStatus
 } from '../interfaces/sync-upload-session.interface'
 import type { SyncPath } from '../models/syncpath'
-import { genUUID } from '../utils/functions'
+import { genUUID, getSyncMtime } from '../utils/functions'
+import { formatSyncInode } from '../utils/sync-inode'
 import { isUploadSessionId, uploadSessionMatchesFileStats } from '../utils/upload-session'
 import type { Logger } from 'winston'
 import type { FilesParser } from './parser'
@@ -48,9 +49,12 @@ export class UploadSessionManager {
     fileStats: SyncFileStats,
     method: SyncUploadSessionMethod,
     transferProgress?: TransferProgress
-  ): Promise<number> {
+  ): Promise<string> {
+    const maxChunkSize = this.req.server.maxUploadChunkSize
+    if (maxChunkSize === undefined) throw new Error('Missing or invalid server upload chunk size')
+
     let session = this.filesParser.getUploadSession(filePath)
-    if (session && !this.uploadSessionMatches(session, fileStats, method)) {
+    if (session && !this.uploadSessionMatches(session, fileStats, method, maxChunkSize)) {
       if (isUploadSessionId(session.uploadId)) await this.cancelUploadSession(filePath, session.uploadId)
       await this.filesParser.removeUploadSession(filePath)
       session = undefined
@@ -79,7 +83,7 @@ export class UploadSessionManager {
     if (!session) {
       session = {
         checksum: fileStats[F_STAT.CHECKSUM],
-        chunkSize: this.req.server.transfers?.maxChunkSize ?? Math.max(fileStats[F_STAT.SIZE], 1),
+        chunkSize: maxChunkSize ?? Math.max(fileStats[F_STAT.SIZE], 1),
         ino: fileStats[F_STAT.INO],
         method,
         mtime: fileStats[F_STAT.MTIME],
@@ -271,7 +275,8 @@ export class UploadSessionManager {
     const validatedOffset = this.parseUploadSessionIntegerHeader(response, SYNC_UPLOAD_SESSION_HEADER.VALIDATED_OFFSET)
     const size = this.parseUploadSessionIntegerHeader(response, SYNC_UPLOAD_SESSION_HEADER.LENGTH)
     const state = this.uploadSessionHeader(response, SYNC_UPLOAD_SESSION_HEADER.STATE) as SyncUploadSessionState
-    const ino = state === 'complete' ? this.parseUploadSessionIntegerHeader(response, SYNC_UPLOAD_SESSION_HEADER.INO) : undefined
+    // The published inode can exceed Number.MAX_SAFE_INTEGER.
+    const ino = state === 'complete' ? this.uploadSessionHeader(response, SYNC_UPLOAD_SESSION_HEADER.INO) : undefined
     // Only an uploading session may be partial; ready and complete sessions must be fully staged and validated.
     if (
       size !== expectedSize ||
@@ -299,25 +304,29 @@ export class UploadSessionManager {
     return String(value)
   }
 
-  private uploadSessionMatches(session: SyncUploadSessionRecord, fileStats: SyncFileStats, method: SyncUploadSessionMethod): boolean {
-    const maxChunkSize = this.req.server.transfers?.maxChunkSize
+  private uploadSessionMatches(
+    session: SyncUploadSessionRecord,
+    fileStats: SyncFileStats,
+    method: SyncUploadSessionMethod,
+    maxChunkSize: number | null
+  ): boolean {
     return (
       isUploadSessionId(session.uploadId) &&
       Number.isSafeInteger(session.chunkSize) &&
       session.chunkSize > 0 &&
-      (maxChunkSize === null || maxChunkSize === undefined || session.chunkSize <= maxChunkSize) &&
+      (maxChunkSize === null || session.chunkSize <= maxChunkSize) &&
       session.method === method &&
       uploadSessionMatchesFileStats(session, fileStats, true)
     )
   }
 
   private async assertUploadSessionSourceIdentity(source: FileHandle, fileStats: SyncFileStats): Promise<void> {
-    const stats = await source.stat()
+    const stats = await source.stat({ bigint: true })
     if (
       !stats.isFile() ||
-      stats.ino !== fileStats[F_STAT.INO] ||
-      stats.size !== fileStats[F_STAT.SIZE] ||
-      Math.floor(stats.mtime.getTime() / 1000) !== fileStats[F_STAT.MTIME]
+      formatSyncInode(stats.ino) !== fileStats[F_STAT.INO] ||
+      stats.size !== BigInt(fileStats[F_STAT.SIZE]) ||
+      getSyncMtime(stats.mtimeNs) !== fileStats[F_STAT.MTIME]
     ) {
       throw new Error('source has changed since parsing')
     }
@@ -327,7 +336,7 @@ export class UploadSessionManager {
     return this.syncPath.apiFromPath(`${API.UPLOAD_SESSION}/${uploadId}`, filePath)
   }
 
-  private async completeUploadSession(filePath: string, status: SyncUploadSessionStatus): Promise<number> {
+  private async completeUploadSession(filePath: string, status: SyncUploadSessionStatus): Promise<string> {
     if (status.ino === undefined) throw new Error(`${SYNC_UPLOAD_SESSION_HEADER.INO} response header is missing`)
     await this.filesParser
       .removeUploadSession(filePath)

@@ -55,7 +55,6 @@
   "Server not found": "සේවාදායකය හමු නොවුණි",
   "Server not reachable": "සේවාදායකයට ළඟා විය නොහැක",
   "Sync-in Server {{ version }} is required to connect.": "සම්බන්ධ වීමට Sync-in Server {{ version }} අවශ්‍ය වේ.",
-  "Download {{ app }} {{ version }} to connect.": "සම්බන්ධ වීමට {{ app }} හි {{ version }} අනුවාදය බාගන්න.",
   "Remove_Server_Warning": "<b>{{ server }}</b> සේවාදායකයේ සියලු සැකසුම් මකා දැමෙනු ඇත. මැකීම තහවුරු කරන්න!",
   "Wrong login or password": "පිවිසුම හෝ මුරපදය වැරදියි",
   "Missing permission": "අවශ්‍ය අවසරය නොමැත",

@@ -55,7 +55,6 @@
   "Server not found": "Ο διακομιστής δεν βρέθηκε",
   "Server not reachable": "Ο διακομιστής δεν είναι προσβάσιμος",
   "Sync-in Server {{ version }} is required to connect.": "Για τη σύνδεση απαιτείται Sync-in Server {{ version }}.",
-  "Download {{ app }} {{ version }} to connect.": "Για να συνδεθείτε, κατεβάστε την έκδοση {{ version }} του {{ app }}.",
   "Remove_Server_Warning": "Θα διαγραφούν όλες οι ρυθμίσεις του διακομιστή <b>{{ server }}</b>. Επιβεβαιώστε τη διαγραφή!",
   "Wrong login or password": "Λανθασμένο όνομα χρήστη ή κωδικός πρόσβασης",
   "Missing permission": "Λείπει η απαιτούμενη άδεια",

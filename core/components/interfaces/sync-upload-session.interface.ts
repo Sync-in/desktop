@@ -4,7 +4,7 @@ export type SyncUploadSessionState = 'complete' | 'ready' | 'uploading'
 export interface SyncUploadSessionRecord {
   checksum: string | null
   chunkSize: number
-  ino: number
+  ino: string | null
   method: SyncUploadSessionMethod
   mtime: number
   size: number
@@ -12,7 +12,7 @@ export interface SyncUploadSessionRecord {
 }
 
 export interface SyncUploadSessionStatus {
-  ino?: number
+  ino?: string
   offset: number
   size: number
   state: SyncUploadSessionState
@@ -26,7 +26,7 @@ export interface SyncFileChunkChecksums {
 
 export interface SyncUploadChunkChecksumCache extends SyncFileChunkChecksums {
   chunkSize: number
-  ino: number
+  ino: string | null
   mtime: number
   size: number
 }

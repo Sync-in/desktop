@@ -53,7 +53,6 @@
   "Server not found": "Serveris nav atrasts",
   "Server not reachable": "Serveris nav sasniedzams",
   "Sync-in Server {{ version }} is required to connect.": "Lai izveidotu savienojumu, nepieciešams Sync-in Server {{ version }}.",
-  "Download {{ app }} {{ version }} to connect.": "Lai izveidotu savienojumu, lejupielādējiet {{ app }} {{ version }}.",
   "Remove_Server_Warning": "Visi servera <b>{{ server }}</b> iestatījumi tiks dzēsti. Apstipriniet dzēšanu!",
   "Wrong login or password": "Nepareizs lietotājvārds vai parole",
   "Missing permission": "Trūkst atļaujas",

@@ -53,7 +53,6 @@
   "Server not found": "Strežnik ni najden",
   "Server not reachable": "Strežnik ni dosegljiv",
   "Sync-in Server {{ version }} is required to connect.": "Za povezavo je potreben Sync-in Server {{ version }}.",
-  "Download {{ app }} {{ version }} to connect.": "Za povezavo prenesite različico {{ version }} programa {{ app }}.",
   "Remove_Server_Warning": "Vse nastavitve strežnika <b>{{ server }}</b> bodo izbrisane. Potrdite izbris!",
   "Wrong login or password": "Napačno uporabniško ime ali geslo",
   "Missing permission": "Manjka dovoljenje",

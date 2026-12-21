@@ -120,37 +120,38 @@ describe(getDirectorySize.name, () => {
 describe(getDownloadTmpPath.name, () => {
   const clientId = '00000000-0000-4000-8000-000000000001'
 
-  it('uses a stable flat name inside the reserved root directory', () => {
+  it('uses the exact path ID in a stable flat name inside the reserved root directory', () => {
     const localRoot = path.join(path.sep, 'local', 'media')
     const filePath = 'documents/report.pdf'
     const transferId = checksum(filePath)
+    const syncPathId = '9007199254740993'
 
-    expect(getDownloadTmpPath(localRoot, clientId, 17, filePath)).toBe(
-      path.join(localRoot, INTERNAL_TEMPORARY_DIRECTORY, `${getDownloadTmpPrefix(clientId, 17)}${transferId}.part`)
+    expect(getDownloadTmpPath(localRoot, clientId, syncPathId, filePath)).toBe(
+      path.join(localRoot, INTERNAL_TEMPORARY_DIRECTORY, `desktop-${clientId}-sync-path-${syncPathId}-download-${transferId}.part`)
     )
   })
 
   it('rejects invalid client and path identifiers', () => {
-    expect(() => getDownloadTmpPrefix('client/id', 17)).toThrow('Invalid Sync client identifier')
-    expect(() => getDownloadTmpPrefix(clientId, 0)).toThrow('Invalid Sync path identifier')
+    expect(() => getDownloadTmpPrefix('client/id', '17')).toThrow('Invalid Sync client identifier')
+    expect(() => getDownloadTmpPrefix(clientId, '0')).toThrow('Invalid Sync path identifier')
   })
 
   it('uses the same checkpoint for canonically equivalent Unicode paths', () => {
-    expect(getDownloadTmpPath('/local/media', clientId, 17, 'documents/cafe\u0301.txt')).toBe(
-      getDownloadTmpPath('/local/media', clientId, 17, 'documents/caf\u00e9.txt')
+    expect(getDownloadTmpPath('/local/media', clientId, '17', 'documents/cafe\u0301.txt')).toBe(
+      getDownloadTmpPath('/local/media', clientId, '17', 'documents/caf\u00e9.txt')
     )
   })
 
   it('cleans only the exact client and synchronization-path namespace', async () => {
     const localRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'sync-in-download-root-'))
     const temporaryDirectory = path.join(localRoot, INTERNAL_TEMPORARY_DIRECTORY)
-    const temporaryPrefix = getDownloadTmpPrefix(clientId, 17)
+    const temporaryPrefix = getDownloadTmpPrefix(clientId, '17')
     const ownedFile = `${temporaryPrefix}${'a'.repeat(64)}.part`
     const ownedDirectory = `${temporaryPrefix}${'b'.repeat(64)}.part`
     const preservedNames = [
       `${temporaryPrefix}${'c'.repeat(63)}.part`,
-      `${getDownloadTmpPrefix(clientId, 18)}${'d'.repeat(64)}.part`,
-      `${getDownloadTmpPrefix('00000000-0000-4000-8000-000000000002', 17)}${'e'.repeat(64)}.part`,
+      `${getDownloadTmpPrefix(clientId, '18')}${'d'.repeat(64)}.part`,
+      `${getDownloadTmpPrefix('00000000-0000-4000-8000-000000000002', '17')}${'e'.repeat(64)}.part`,
       `server-user-42-download-${'f'.repeat(64)}.part`
     ]
     await fs.mkdir(path.join(temporaryDirectory, ownedDirectory), { recursive: true })
@@ -161,7 +162,7 @@ describe(getDownloadTmpPath.name, () => {
     ])
 
     try {
-      await cleanupDownloadTmpFiles(localRoot, clientId, 17)
+      await cleanupDownloadTmpFiles(localRoot, clientId, '17')
 
       await expect(fs.readdir(temporaryDirectory).then((entries) => entries.sort())).resolves.toEqual([...preservedNames].sort())
     } finally {
@@ -170,7 +171,7 @@ describe(getDownloadTmpPath.name, () => {
   })
 
   it.skipIf(process.platform === 'win32')('keeps POSIX paths containing a backslash distinct from nested paths', () => {
-    expect(getDownloadTmpPath('/local/media', clientId, 17, 'a\\b')).not.toBe(getDownloadTmpPath('/local/media', clientId, 17, 'a/b'))
+    expect(getDownloadTmpPath('/local/media', clientId, '17', 'a\\b')).not.toBe(getDownloadTmpPath('/local/media', clientId, '17', 'a/b'))
   })
 
   it('never replaces a regular file used as the reserved temporary location', async () => {

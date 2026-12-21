@@ -17,6 +17,7 @@ import {
   streamStdout
 } from '../utils/functions'
 import { ensureDownloadTmpDirectory, getDownloadTmpPath } from '../utils/download-checkpoints'
+import { formatSyncInode } from '../utils/sync-inode'
 import { TasksManager } from './tasks'
 import { TransfersManager } from './transfers'
 import { EventEmitter } from 'events'
@@ -249,7 +250,7 @@ export class Sync {
       // Keep the remote mtime after fs-extra's cross-filesystem copy fallback.
       await fs.utimes(realPath, fileStats[F_STAT.MTIME], fileStats[F_STAT.MTIME])
       // update ino
-      fileStats[F_STAT.INO] = (await fs.stat(realPath)).ino
+      fileStats[F_STAT.INO] = formatSyncInode((await fs.stat(realPath, { bigint: true })).ino)
       // add file to current snapshot
       this.diff.fParser.addFile(SIDE.LOCAL, filePath, fileStats)
       // remove incomplete file and from the incomplete snapshot
@@ -301,7 +302,7 @@ export class Sync {
           }
           return stream
         }
-        const r = await this.req.http<{ ino: number }>({
+        const r = await this.req.http<{ ino: string }>({
           method: diff ? 'put' : 'post',
           url: this.diff.syncPath.apiFromPath(API.OPERATION, filePath),
           headers: {
@@ -484,7 +485,7 @@ export class Sync {
             }
             const fileStats = [...this.diff.fParser.curSnap.remote.get(f.path)]
             // update ino
-            fileStats[F_STAT.INO] = (await fs.stat(realPath)).ino
+            fileStats[F_STAT.INO] = formatSyncInode((await fs.stat(realPath, { bigint: true })).ino)
             this.diff.fParser.addFile(SIDE.LOCAL, f.path, fileStats)
             if (f.isDir) {
               this.addLocalProperties([f])
@@ -516,7 +517,7 @@ export class Sync {
           }
           try {
             const r = await this.req.http.post<{
-              ino: number
+              ino: string
             }>(this.diff.syncPath.apiFromPath(`${API.OPERATION}/${API.MAKE}`, f.path), {
               type: f.isDir ? 'directory' : 'file',
               mtime: f.mtime
@@ -592,7 +593,7 @@ export class Sync {
           }
           try {
             const r = await this.req.http<{
-              ino: number
+              ino: string
               mtime: number
             }>({
               method: 'copy',

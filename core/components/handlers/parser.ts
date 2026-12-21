@@ -1,6 +1,7 @@
 import path from 'node:path'
 import fs from 'node:fs/promises'
 import type { Dirent } from 'node:fs'
+import { promisify } from 'node:util'
 import zlib from 'node:zlib'
 import readline from 'node:readline'
 import { getLogger } from './loggers'
@@ -9,11 +10,14 @@ import { IS_WINDOWS } from '../../constants'
 import {
   checksumFile,
   checksumFileWithChunks,
-  convertJSONToMap,
-  convertMapToJSON,
   fileBaseName,
+  genUUID,
+  getSyncMtime,
   isPathExistsBool,
+  migrateSnapshotEntries,
+  parseSyncSnapshot,
   regExpPathPattern,
+  serializeSyncSnapshot,
   toHumanSize
 } from '../utils/functions'
 import { getDownloadTmpDirectory, getDownloadTmpPath, getDownloadTmpPrefix, isDownloadTmpFileName } from '../utils/download-checkpoints'
@@ -42,6 +46,7 @@ import { Readable } from 'node:stream'
 import { buildPathFilterSource, compilePathFilters } from '../utils/path-filters/path-filter-compiler'
 import { SYNC_MAX_PATH_FILTER_LENGTH, SYNC_MAX_PATH_FILTER_WARNINGS } from '../utils/path-filters/constants'
 import type { SyncPathFilterMatcher } from '../utils/path-filters/path-filter-compiler.interface'
+import { formatSyncInode, normalizeSnapshotInode } from '../utils/sync-inode'
 import { isUploadSessionRecord, uploadSessionMatchesFileStats } from '../utils/upload-session'
 
 export class FilesParser {
@@ -58,11 +63,8 @@ export class FilesParser {
     local: SyncSnapShot
     remote: SyncSnapShot
   } = { local: new NormalizedMap<string, SyncFileStats>(), remote: new NormalizedMap<string, SyncFileStats>() }
-  // stored incomplete snapshots
-  public oldIncSnap: {
-    local: SyncSnapShot
-    remote: SyncSnapShot
-  } = { local: new NormalizedMap<string, SyncFileStats>(), remote: new NormalizedMap<string, SyncFileStats>() }
+  // stored incomplete local snapshot
+  public oldIncSnap = { local: new NormalizedMap<string, SyncFileStats>() }
   // current incomplete snapshots
   public curIncSnap: {
     local: SyncSnapShot
@@ -85,6 +87,7 @@ export class FilesParser {
   private nbFiltered = 0
   private syncPath: SyncPath
   private incompleteSnapshotSave: Promise<void> = Promise.resolve()
+  private readonly legacySnapshotPaths = new Map<string, string>()
 
   constructor(syncPath: SyncPath, req: RequestsManager, reportOnly = false, appEvents: EventEmitter = null) {
     this.syncPath = syncPath
@@ -120,7 +123,13 @@ export class FilesParser {
   async run() {
     await this.loadSnapShots()
     await this.restoreDownloadCheckpoints()
-    await Promise.all([this.runRemote(), this.runLocal()])
+    try {
+      await Promise.all([this.runRemote(), this.runLocal()])
+    } catch (error) {
+      // A local scan failure can leave the remote request waiting for compression.
+      this.stop()
+      throw error
+    }
     this.checkOnFirstSync()
     await this.reconcileUploadSessions()
     this.ignoreSnapshotErrors()
@@ -144,15 +153,11 @@ export class FilesParser {
   }
 
   async getStats(filePath: string, realPath: string, isDir: boolean): Promise<SyncFileStats> {
-    const stats = await fs.stat(realPath)
-    const mtime = Math.floor(stats.mtime.getTime() / 1000)
-    return [
-      isDir,
-      isDir ? 0 : stats.size,
-      mtime,
-      stats.ino,
-      !isDir && this.secureDiff ? await this.getChecksumFile(filePath, realPath, stats.size, stats.ino, mtime) : null
-    ]
+    const stats = await fs.stat(realPath, { bigint: true })
+    const size = isDir ? 0 : Number(stats.size)
+    const mtime = getSyncMtime(stats.mtimeNs)
+    const ino = formatSyncInode(stats.ino)
+    return [isDir, size, mtime, ino, !isDir && this.secureDiff ? await this.getChecksumFile(filePath, realPath, size, ino, mtime) : null]
   }
 
   propFile(side: string, filePath: string, property: number, value: any) {
@@ -164,7 +169,8 @@ export class FilesParser {
     }
   }
 
-  addFile(side: string, filePath: string, properties: any[]) {
+  addFile(side: string, filePath: string, properties: any[] | undefined) {
+    if (properties === undefined) return
     this.curSnap[side].set(filePath, properties)
     this.logger.debug(`${side}Added: ${filePath}`)
   }
@@ -396,12 +402,13 @@ export class FilesParser {
   private async *getRemoteFiles(): AsyncGenerator<[string, SyncFileStats | SyncFileSpecialStats]> {
     let done = false
     let lastLine: string
-    const [config, data] = this.processDiffParams({ responseType: 'stream' }, {
+    const [config, data] = await this.processDiffParams({ responseType: 'stream' }, {
       secureDiff: this.syncPath.secureDiff,
       firstSync: this.syncPath.firstSync,
       defaultFilters: [...DEFAULT_FILTERS],
       pathFilters: this.syncPathFilterSource
     } satisfies SyncDiff)
+    if (this.wasAborted) throw 'aborted'
     let stream: Readable | undefined
     let rl: readline.Interface | undefined
     try {
@@ -420,7 +427,6 @@ export class FilesParser {
         lastLine = line
 
         const [filePath, fileStats] = Object.entries(JSON.parse(line))[0] as [string, SyncFileStats | SyncFileSpecialStats]
-
         yield [filePath, fileStats]
       }
     } catch (e) {
@@ -446,33 +452,39 @@ export class FilesParser {
     }
   }
 
-  private processDiffParams(config: any, data: SyncDiff): [any, SyncDiff | Buffer<ArrayBufferLike>] {
-    if (this.syncPath.firstSync || !this.syncPath.secureDiff) {
-      return [config, data]
-    } else {
-      data.snapshot = Object.fromEntries(this.oldSnap.remote)
-      try {
-        const compressed: Buffer<ArrayBufferLike> = zlib.gzipSync(JSON.stringify(data))
-        config.headers = { 'Content-Encoding': 'gzip', 'Content-Type': 'application/octet-stream' }
-        return [config, compressed]
-      } catch (e) {
-        this.logger.error(e)
-        return [config, data]
+  private async processDiffParams(config: any, data: SyncDiff): Promise<[any, SyncDiff | Buffer<ArrayBufferLike>]> {
+    if (this.syncPath.firstSync || !this.syncPath.secureDiff) return [config, data]
+
+    let snapshot: SyncDiff['snapshot']
+    for (const [filePath, fileStats] of this.oldSnap.remote) {
+      if (fileStats[F_STAT.CHECKSUM] && fileStats[F_STAT.INO] !== null) {
+        ;(snapshot ??= Object.create(null))[filePath] = fileStats
       }
+    }
+    if (!snapshot) return [config, data]
+
+    try {
+      // Let the local scan proceed while the remote checksum cache is compressed.
+      const compressed = await promisify(zlib.gzip)(JSON.stringify({ ...data, snapshot }))
+      config.headers = { 'Content-Encoding': 'gzip', 'Content-Type': 'application/octet-stream' }
+      return [config, compressed]
+    } catch (e) {
+      this.logger.error(e)
+      // The server can recompute checksums from the base request without the cache.
+      return [config, data]
     }
   }
 
-  private async getChecksumFile(filePath: string, realPath: string, size: number, ino: number, mtime: number): Promise<string> {
-    if (!this.syncPath.firstSync && this.oldSnap.local.has(filePath)) {
-      const fileStats = this.oldSnap.local.get(filePath)
-      if (
-        fileStats[F_STAT.CHECKSUM] !== null &&
-        fileStats[F_STAT.MTIME] === mtime &&
-        fileStats[F_STAT.SIZE] === size &&
-        fileStats[F_STAT.INO] === ino
-      ) {
-        return fileStats[F_STAT.CHECKSUM]
-      }
+  private async getChecksumFile(filePath: string, realPath: string, size: number, ino: string, mtime: number): Promise<string> {
+    const fileStats = this.syncPath.firstSync ? undefined : this.oldSnap.local.get(filePath)
+    if (
+      fileStats &&
+      fileStats[F_STAT.CHECKSUM] !== null &&
+      fileStats[F_STAT.MTIME] === mtime &&
+      fileStats[F_STAT.SIZE] === size &&
+      fileStats[F_STAT.INO] === ino
+    ) {
+      return fileStats[F_STAT.CHECKSUM]
     }
     if (this.reportOnly || !this.req.server.transfers || this.syncPath.isDownloadMode) return await checksumFile(realPath)
     const chunkSize = this.req.server.transfers.maxChunkSize ?? Math.max(size, 1)
@@ -624,22 +636,19 @@ export class FilesParser {
   }
 
   private async saveLocalSnapshot() {
-    await this.saveSnapshot(this.lPath, convertMapToJSON(this.curSnap.local))
+    await this.saveSnapshot(this.lPath, serializeSyncSnapshot(this.curSnap.local))
   }
 
   private async saveRemoteSnapshot() {
-    await this.saveSnapshot(this.rPath, convertMapToJSON(this.curSnap.remote))
+    await this.saveSnapshot(this.rPath, serializeSyncSnapshot(this.curSnap.remote))
   }
 
   private async saveIncompleteSnapshot() {
-    await this.saveSnapshot(
-      this.iPath,
-      JSON.stringify({
-        local: [...this.curIncSnap.local],
-        remote: [...this.curIncSnap.remote],
-        uploads: [...this.uploadSessions]
-      })
-    )
+    await this.saveSnapshot(this.iPath, this.serializeIncompleteSnapshot(this.curIncSnap.local, this.curIncSnap.remote))
+  }
+
+  private serializeIncompleteSnapshot(local: SyncSnapShot, remote: SyncSnapShot): string {
+    return JSON.stringify({ local: [...local], remote: [...remote], uploads: [...this.uploadSessions] })
   }
 
   private queueIncompleteSnapshotSave(): Promise<void> {
@@ -648,11 +657,11 @@ export class FilesParser {
     return save
   }
 
-  private async loadSnapShots(): Promise<any> {
+  private async loadSnapShots(): Promise<void> {
     // files snapshot
     try {
-      this.oldSnap.local = convertJSONToMap(await fs.readFile(this.lPath, 'utf8'))
-      this.oldSnap.remote = convertJSONToMap(await fs.readFile(this.rPath, 'utf8'))
+      this.oldSnap.local = await this.loadFileSnapshot('l', this.lPath)
+      this.oldSnap.remote = await this.loadFileSnapshot('r', this.rPath)
       this.syncPath.firstSync = false
     } catch (e) {
       this.logger.debug(`Loading files snapshots: ${e}`)
@@ -663,20 +672,74 @@ export class FilesParser {
     }
     // incomplete snapshot
     try {
-      const oldIncSnap = JSON.parse(await fs.readFile(this.iPath, 'utf8'))
-      this.oldIncSnap.local = new NormalizedMap(oldIncSnap.local)
-      this.oldIncSnap.remote = new NormalizedMap(oldIncSnap.remote)
-      this.uploadSessions = new NormalizedMap(oldIncSnap.uploads || [])
+      const incomplete = await this.readSnapshot('i', this.iPath)
+      const oldIncSnap = JSON.parse(incomplete.content)
+      if (!incomplete.legacy) {
+        this.oldIncSnap.local = new NormalizedMap(oldIncSnap.local)
+        this.uploadSessions = new NormalizedMap(oldIncSnap.uploads)
+      } else {
+        this.oldIncSnap.local = migrateSnapshotEntries(oldIncSnap.local)
+        this.uploadSessions = new NormalizedMap()
+        for (const [filePath, session] of oldIncSnap.uploads || []) {
+          if (session !== null && typeof session === 'object' && 'ino' in session) {
+            session.ino = normalizeSnapshotInode(session.ino)
+          }
+          this.uploadSessions.set(filePath, session)
+        }
+        if (!this.reportOnly) {
+          // Upload sessions provide resume state. Preserve the legacy remote list when rewriting the file.
+          await this.persistMigratedSnapshot(this.iPath, () =>
+            this.serializeIncompleteSnapshot(this.oldIncSnap.local, migrateSnapshotEntries(oldIncSnap.remote))
+          )
+        }
+      }
     } catch (e) {
       this.oldIncSnap.local.clear()
-      this.oldIncSnap.remote.clear()
       this.uploadSessions.clear()
       this.logger.debug(`Loading incomplete snapshot: ${e}`)
     }
   }
 
+  private async loadFileSnapshot(side: string, snapshotPath: string): Promise<SyncSnapShot> {
+    const snapshotFile = await this.readSnapshot(side, snapshotPath)
+    const snapshot = parseSyncSnapshot(snapshotFile.content, snapshotFile.legacy)
+    if (snapshotFile.legacy && !this.reportOnly) {
+      await this.persistMigratedSnapshot(snapshotPath, () => serializeSyncSnapshot(snapshot))
+    }
+    return snapshot
+  }
+
+  private async persistMigratedSnapshot(snapshotPath: string, serialize: () => string): Promise<void> {
+    try {
+      await this.saveSnapshot(snapshotPath, serialize())
+    } catch (error) {
+      this.logger.warn(`Unable to migrate snapshot ${fileBaseName(snapshotPath)}: ${error}`)
+    }
+  }
+
+  private async readSnapshot(side: string, snapshotPath: string): Promise<{ content: string; legacy: boolean }> {
+    try {
+      return { content: await fs.readFile(snapshotPath, 'utf8'), legacy: false }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    }
+
+    const legacyPath = this.syncPath.getSnapshotPath(side, this.req.server.id, true)
+    try {
+      const content = await fs.readFile(legacyPath, 'utf8')
+      this.legacySnapshotPaths.set(snapshotPath, legacyPath)
+      return { content, legacy: true }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    }
+
+    // Another run may have published the versioned snapshot and removed the legacy file.
+    return { content: await fs.readFile(snapshotPath, 'utf8'), legacy: false }
+  }
+
   private async saveSnapshot(snapshotPath: string, content: string): Promise<void> {
-    const temporaryPath = `${snapshotPath}.tmp`
+    // Keep concurrent writes on separate files until each snapshot is ready to publish.
+    const temporaryPath = `${snapshotPath}.${genUUID()}.tmp`
     try {
       await fs.writeFile(temporaryPath, content)
       await fs.rename(temporaryPath, snapshotPath)
@@ -684,6 +747,16 @@ export class FilesParser {
     } catch (error) {
       await fs.rm(temporaryPath, { force: true }).catch(() => undefined)
       throw error
+    }
+
+    const legacyPath = this.legacySnapshotPaths.get(snapshotPath)
+    if (!legacyPath) return
+    try {
+      await fs.rm(legacyPath, { force: true })
+      this.legacySnapshotPaths.delete(snapshotPath)
+      this.logger.info(`Migrated snapshot ${fileBaseName(legacyPath)} to ${fileBaseName(snapshotPath)}`)
+    } catch (error) {
+      this.logger.warn(`Unable to remove legacy snapshot ${fileBaseName(legacyPath)}: ${error}`)
     }
   }
 }

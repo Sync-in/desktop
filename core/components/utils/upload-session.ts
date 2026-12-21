@@ -16,9 +16,7 @@ export function isUploadSessionRecord(value: unknown): value is SyncUploadSessio
     typeof session.chunkSize === 'number' &&
     Number.isSafeInteger(session.chunkSize) &&
     session.chunkSize > 0 &&
-    typeof session.ino === 'number' &&
-    Number.isSafeInteger(session.ino) &&
-    session.ino >= 0 &&
+    (session.ino === null || typeof session.ino === 'string') &&
     (session.method === 'post' || session.method === 'put') &&
     typeof session.mtime === 'number' &&
     Number.isSafeInteger(session.mtime) &&
@@ -31,7 +29,7 @@ export function isUploadSessionRecord(value: unknown): value is SyncUploadSessio
 
 export function uploadSessionMatchesFileStats(session: SyncUploadSessionRecord, stats: SyncFileStats, matchInode = false): boolean {
   return (
-    (!matchInode || session.ino === stats[F_STAT.INO]) &&
+    (!matchInode || (session.ino !== null && session.ino === stats[F_STAT.INO])) &&
     session.size === stats[F_STAT.SIZE] &&
     session.mtime === stats[F_STAT.MTIME] &&
     session.checksum === stats[F_STAT.CHECKSUM]

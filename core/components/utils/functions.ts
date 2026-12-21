@@ -6,14 +6,15 @@ import fse from 'fs-extra'
 import { ENVIRONMENT, HAS_TTY, IS_WINDOWS } from '../../constants'
 import { SYNC_SERVER_REQUIRED_VERSION } from '../constants/auth'
 import { SYNC_SERVER_VERSION_REQUIRED_ERROR } from '../constants/errors'
-import { DEFAULT_HIGH_WATER_MARK, SYNC_CHECKSUM_ALG } from '../constants/handlers'
+import { DEFAULT_HIGH_WATER_MARK, F_STAT, SYNC_CHECKSUM_ALG } from '../constants/handlers'
 import type { TransferProgress } from '../handlers/transfers'
 import type { SyncClientInfo } from '../interfaces/sync-client-info.interface'
 import crypto, { type Hash } from 'node:crypto'
-import type { SyncFileStats } from '../interfaces/sync-diff.interface'
+import type { SyncFileStats, SyncSnapShot } from '../interfaces/sync-diff.interface'
 import type { ThrottledFunction } from '../interfaces/throttled.interface'
 import type { SyncFileChunkChecksums } from '../interfaces/sync-upload-session.interface'
 import { NormalizedMap } from './normalizedMap'
+import { normalizeSnapshotInode } from './sync-inode'
 import { pipeline } from 'node:stream/promises'
 import { Readable } from 'node:stream'
 
@@ -159,12 +160,35 @@ export function formatSyncServerError(message: string, translate?: (key: string)
   return (translate?.(message) ?? message).replace('{{ version }}', SYNC_SERVER_REQUIRED_VERSION)
 }
 
-export function convertMapToJSON(map: NormalizedMap<string, any[]>): string {
-  return JSON.stringify([...map])
+export function serializeSyncSnapshot(snapshot: SyncSnapShot): string {
+  return JSON.stringify([...snapshot])
 }
 
-export function convertJSONToMap(json: string): NormalizedMap<string, SyncFileStats> {
-  return new NormalizedMap(JSON.parse(json))
+export function parseSyncSnapshot(json: string, legacy: boolean): SyncSnapShot {
+  const snapshot = JSON.parse(json)
+  if (legacy) {
+    return migrateSnapshotEntries(snapshot)
+  }
+  return new NormalizedMap<string, SyncFileStats>(snapshot)
+}
+
+export function migrateSnapshotEntries(entries?: readonly (readonly [string, SyncFileStats | null])[] | null): SyncSnapShot {
+  const snapshot = new NormalizedMap<string, SyncFileStats>()
+  for (const [filePath, fileStats] of entries ?? []) {
+    if (!Array.isArray(fileStats) || fileStats.length <= F_STAT.CHECKSUM) continue
+    fileStats[F_STAT.INO] = normalizeSnapshotInode(fileStats[F_STAT.INO])
+    snapshot.set(filePath, fileStats)
+  }
+  return snapshot
+}
+
+export function getSyncMtime(timeNs: bigint): number {
+  // Match the millisecond rounding of fs.stat in number mode before rounding down to seconds.
+  const nanosecondsPerSecond = 1_000_000_000n
+  const remainder = timeNs % nanosecondsPerSecond
+  const nanoseconds = remainder < 0n ? remainder + nanosecondsPerSecond : remainder
+  const seconds = (timeNs - nanoseconds) / nanosecondsPerSecond
+  return Math.floor(Math.round(Number(seconds) * 1_000 + Number(nanoseconds) / 1_000_000) / 1_000)
 }
 
 export function streamStdout(content = '', color = 'green') {

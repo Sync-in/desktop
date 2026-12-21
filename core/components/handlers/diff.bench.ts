@@ -38,7 +38,7 @@ const BenchSyncPath = bundledModule.exports.SyncPath as typeof import('../models
 const BenchNormalizedMap = bundledModule.exports.NormalizedMap as typeof import('../utils/normalizedMap').NormalizedMap
 
 function stats(size: number, ino: number, isDir = false, checksum: string | null = null): SyncFileStats {
-  return [isDir, size, 10, ino, checksum]
+  return [isDir, size, 10, String(ino), checksum]
 }
 
 function createDiff(

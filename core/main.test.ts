@@ -95,8 +95,8 @@ function mockParsedSizes(localSize = 12, remoteSize = 8) {
   vi.spyOn(RequestsManager.prototype, 'ensureAccessToken').mockResolvedValue(undefined)
   vi.spyOn(RequestsManager.prototype, 'cleanOnExit').mockImplementation(() => undefined)
   vi.spyOn(FilesParser.prototype, 'run').mockImplementation(async function () {
-    this.curSnap.local.set('local.bin', [false, localSize, 10, 1, null])
-    this.curSnap.remote.set('remote.bin', [false, remoteSize, 10, 2, null])
+    this.curSnap.local.set('local.bin', [false, localSize, 10, '1', null])
+    this.curSnap.remote.set('remote.bin', [false, remoteSize, 10, '2', null])
   })
 }
 
@@ -232,8 +232,8 @@ describe('SyncManager path sizes', () => {
     mockParsedSizes()
     vi.spyOn(Report.prototype, 'run').mockImplementation(async function () {
       const parser = Reflect.get(this, 'diff').fParser as FilesParser
-      parser.curSnap.local.set('report-local-alias.bin', [false, 100, 10, 3, null])
-      parser.curSnap.remote.set('report-remote-alias.bin', [false, 200, 10, 4, null])
+      parser.curSnap.local.set('report-local-alias.bin', [false, 100, 10, '3', null])
+      parser.curSnap.remote.set('report-remote-alias.bin', [false, 200, 10, '4', null])
     })
 
     try {

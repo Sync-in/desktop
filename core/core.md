@@ -33,14 +33,19 @@ Each relative path is associated with the following tuple:
 
 - `isDir` distinguishes files from directories;
 - `size` is used for fast comparisons;
-- `mtime` is used for properties and to select the most recent content;
-- `inode` contributes to move detection;
+- `mtime` is the Unix timestamp in seconds used for properties and to select the most recent content.
+- `inode` is an unsigned 64-bit identifier stored as a decimal string and used to detect moves.
 - `checksum` is populated in `secure` mode;
 - `incompleteSize` allows some interrupted transfers to be resumed.
+
+Sync uses whole seconds for modification times to reduce repeated metadata updates when a filesystem such as exFAT rounds subsecond timestamps.
 
 Paths use `NormalizedMap`, which treats canonically equivalent Unicode representations as identical. Three snapshots are stored for each synchronized
 path: local (`l`), remote (`r`), and incomplete (`i`). If the local or remote snapshots cannot be loaded, the run is considered the first
 synchronization. The incomplete snapshot also stores persistent upload-session records.
+
+Sync v3 names these files `<side>_<server-id>_<path-id>.v3.json`. When loading an older snapshot without a version suffix, the client converts safe
+non-negative integer inodes to decimal strings. A numeric inode whose precision cannot be guaranteed becomes `null`, which represents an unknown inode.
 
 Read errors prevent the engine from interpreting an item as deleted on the opposite side. Built-in and configured filters are applied on both sides.
 Local download checkpoints recorded in the incomplete snapshot are tracked separately and cleaned up after their retention period. Removing a sync

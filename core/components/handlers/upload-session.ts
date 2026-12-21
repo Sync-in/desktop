@@ -50,8 +50,11 @@ export class UploadSessionManager {
     method: SyncUploadSessionMethod,
     transferProgress?: TransferProgress
   ): Promise<string> {
+    const maxChunkSize = this.req.server.maxUploadChunkSize
+    if (maxChunkSize === undefined) throw new Error('Missing or invalid server upload chunk size')
+
     let session = this.filesParser.getUploadSession(filePath)
-    if (session && !this.uploadSessionMatches(session, fileStats, method)) {
+    if (session && !this.uploadSessionMatches(session, fileStats, method, maxChunkSize)) {
       if (isUploadSessionId(session.uploadId)) await this.cancelUploadSession(filePath, session.uploadId)
       await this.filesParser.removeUploadSession(filePath)
       session = undefined
@@ -80,7 +83,7 @@ export class UploadSessionManager {
     if (!session) {
       session = {
         checksum: fileStats[F_STAT.CHECKSUM],
-        chunkSize: this.req.server.transfers?.maxChunkSize ?? Math.max(fileStats[F_STAT.SIZE], 1),
+        chunkSize: maxChunkSize ?? Math.max(fileStats[F_STAT.SIZE], 1),
         ino: fileStats[F_STAT.INO],
         method,
         mtime: fileStats[F_STAT.MTIME],
@@ -301,13 +304,17 @@ export class UploadSessionManager {
     return String(value)
   }
 
-  private uploadSessionMatches(session: SyncUploadSessionRecord, fileStats: SyncFileStats, method: SyncUploadSessionMethod): boolean {
-    const maxChunkSize = this.req.server.transfers?.maxChunkSize
+  private uploadSessionMatches(
+    session: SyncUploadSessionRecord,
+    fileStats: SyncFileStats,
+    method: SyncUploadSessionMethod,
+    maxChunkSize: number | null
+  ): boolean {
     return (
       isUploadSessionId(session.uploadId) &&
       Number.isSafeInteger(session.chunkSize) &&
       session.chunkSize > 0 &&
-      (maxChunkSize === null || maxChunkSize === undefined || session.chunkSize <= maxChunkSize) &&
+      (maxChunkSize === null || session.chunkSize <= maxChunkSize) &&
       session.method === method &&
       uploadSessionMatchesFileStats(session, fileStats, true)
     )

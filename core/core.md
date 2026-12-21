@@ -7,7 +7,7 @@ This document describes how the `core` engine works, its decision rules, and the
 `SyncManager` processes a synchronization path in five steps:
 
 1. `SyncPath.checks()` validates the local path and adapts the direction to the remote permissions, then `RequestsManager` completes the shared
-   server authentication and capability negotiation.
+   server authentication and loads the transfer configuration.
 2. `FilesParser` loads the previous snapshots, restores namespaced local download checkpoints, then inventories the local and remote contents in
    parallel.
 3. `DiffParser` compares both inventories, uses the previous snapshots to detect deletions and moves, then produces an ordered list of actions.
@@ -28,15 +28,16 @@ and removes every manager from that registry in a `finally` block.
 Each relative path is associated with the following tuple:
 
 ```text
-[isDir, size, mtime, inode, checksum, incompleteSize?]
+[isDir, size, mtime, inode, checksum]
 ```
 
-- `isDir` distinguishes files from directories;
-- `size` is used for fast comparisons;
+- `isDir` distinguishes files from directories.
+- `size` is used for fast comparisons.
 - `mtime` is the Unix timestamp in seconds used for properties and to select the most recent content.
 - `inode` is an unsigned 64-bit identifier stored as a decimal string and used to detect moves.
-- `checksum` is populated in `secure` mode;
-- `incompleteSize` allows some interrupted transfers to be resumed.
+- `checksum` is populated in `secure` mode.
+
+Download checkpoints store the file metadata. The staging file's size determines the resume offset. Migration removes the old `incompleteSize` field.
 
 Sync uses whole seconds for modification times to reduce repeated metadata updates when a filesystem such as exFAT rounds subsecond timestamps.
 
@@ -91,17 +92,15 @@ through the same non-atomic `EXDEV` copy-and-remove fallback, while an existing 
 
 ### Resumable desktop uploads
 
-When the server advertises `capabilities.transfers`, the desktop client uploads files through the synchronization upload-session API. The legacy
-single-request upload remains unchanged and is used when that capability is absent. Web upload sessions use their own existing protocol.
+Sync clients using protocol v3 upload files through the synchronization upload-session API.
 The first request selects an immutable mode: a global `upload-checksum` selects secure transfer, while its absence selects fast transfer.
 
-The capability is accepted when `maxChunkSize` is either `null` or a safe integer of at least `1,000,000` bytes, matching the backend configuration
-contract. An absent capability or an invalid chunk size selects the legacy route. With `maxChunkSize: null`, one logical chunk spans the complete
-file. Authentication and capability negotiation complete before local inventory so secure
-multi-chunk files are hashed only once during the normal path. Parallel synchronization paths share one in-flight authentication per server, then
-apply the negotiated token and capability to each HTTP client. If the path that initiated authentication is stopped, another active waiter resumes
-the authentication instead of inheriting that cancellation. Conversely, stopping only a waiting path cancels its local wait without interrupting
-the shared server authentication.
+The client reads `server.files.transfers.maxChunkSize` from the authentication response. An upload requires `null` or a safe integer of at least
+`1,000,000` bytes, matching the backend configuration. With `maxChunkSize: null`, one logical chunk spans the complete file.
+Authentication loads the transfer configuration before local inventory so secure multi-chunk files are hashed only once during the normal path.
+Parallel synchronization paths share one in-flight authentication per server, then apply its token to each HTTP client. If the path that initiated
+authentication is stopped, another active waiter resumes authentication. Stopping a waiting path cancels its local wait and lets the shared
+authentication continue.
 
 Fast synchronization chunks contain raw file bytes and do not calculate a SHA checksum during upload. Secure synchronization chunks are framed as
 follows:

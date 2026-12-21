@@ -29,16 +29,16 @@ export interface SyncClientAuthRegistration {
   clientToken: string
 }
 
-export interface SyncTransfersCapability {
-  maxChunkSize: number | null
-}
-
 export interface SyncClientTokenResponse {
   access: string
   refresh: string
   refresh_expiration: number
-  capabilities?: {
-    transfers?: SyncTransfersCapability
+  server?: {
+    files: {
+      transfers: {
+        maxChunkSize: number | null
+      }
+    }
   }
   client_token_update?: string
 }

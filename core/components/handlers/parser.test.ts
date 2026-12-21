@@ -11,7 +11,6 @@ import { SYNC_PROTOCOL_VERSION } from '../constants/auth'
 import { CONFLICT_MODE, DIFF_MODE, SYNC_MODE } from '../constants/diff'
 import {
   DEFAULT_FILTERS,
-  F_STAT,
   INCOMPLETE_RETENTION,
   INTERNAL_TEMPORARY_DIRECTORY,
   INTERNAL_VERSIONS_DIRECTORY,
@@ -232,7 +231,7 @@ describe('FilesParser snapshot migration', () => {
       expect(parser.oldSnap.local.get('safe.bin')).toEqual([false, 4, 10, '1', null])
       expect(parser.oldSnap.remote.get('unknown.bin')).toEqual([false, 4, 10, null, 'checksum'])
       expect(parser.oldSnap.remote.get('exact.bin')).toEqual([false, 4, 10, '9007199254740991', null])
-      expect(parser.oldIncSnap.local.get('download.bin')).toEqual([false, 4, 10, '2', null, 2])
+      expect(parser.oldDownloadCheckpoints.get('download.bin')).toEqual([false, 4, 10, '2', null])
       expect(parser.getUploadSession('safe.bin')).toEqual({ ...legacySession, ino: '1' })
       expect(parser.getUploadSession('unknown.bin')).toEqual({ ...legacySession, ino: null })
       expect((await fs.readdir(snapshotDirectory)).sort()).toEqual(
@@ -243,8 +242,7 @@ describe('FilesParser snapshot migration', () => {
       expect(JSON.parse(await fs.readFile(localPath, 'utf8'))).toEqual([['safe.bin', file]])
       expect(JSON.parse(await fs.readFile(remotePath, 'utf8'))).toEqual([...parser.oldSnap.remote])
       expect(JSON.parse(await fs.readFile(incompletePath, 'utf8'))).toEqual({
-        local: [...parser.oldIncSnap.local],
-        remote: [['upload.bin', [false, 4, 10, null, null, 3]]],
+        local: [['download.bin', [false, 4, 10, '2', null]]],
         uploads: [...parser.uploadSessions]
       })
 
@@ -276,7 +274,7 @@ describe('FilesParser snapshot migration', () => {
 
       resumed.curSnap.local = resumed.oldSnap.local
       resumed.curSnap.remote = resumed.oldSnap.remote
-      resumed.curIncSnap.local = resumed.oldIncSnap.local
+      resumed.downloadCheckpoints = resumed.oldDownloadCheckpoints
       await resumed.saveSnapshots()
 
       expect(JSON.parse(await fs.readFile(localPath, 'utf8'))).toEqual([['safe.bin', file]])
@@ -297,7 +295,7 @@ describe('FilesParser snapshot migration', () => {
 describe('FilesParser upload checksums', () => {
   it('calculates only the global checksum for a download-only path', async () => {
     const parser = createParser(SYNC_MODE.DOWNLOAD, false)
-    ;(parser as any).req.server.transfers = { maxChunkSize: 4 }
+    parser.req.server.maxUploadChunkSize = 4
     vi.mocked(checksumFile).mockResolvedValue('global-checksum')
     vi.mocked(checksumFileWithChunks).mockResolvedValue({ checksum: 'chunked-checksum', chunks: ['chunk'] })
 
@@ -309,7 +307,7 @@ describe('FilesParser upload checksums', () => {
 
   it('reuses the global checksum for a file that fits in one upload chunk', async () => {
     const parser = createParser(SYNC_MODE.UPLOAD, false)
-    ;(parser as any).req.server.transfers = { maxChunkSize: 4 }
+    parser.req.server.maxUploadChunkSize = 4
     vi.mocked(checksumFile).mockResolvedValue('global-checksum')
 
     const globalChecksum = await (parser as any).getChecksumFile('file.bin', '/local/media/file.bin', 4, '1', 10)
@@ -352,7 +350,7 @@ describe('FilesParser upload session records', () => {
     const localStats: SyncFileStats = [false, 4, 10, '1', null]
     const remoteStats: SyncFileStats = [false, 4, 10, '99', null]
     const remove = vi.fn().mockResolvedValue(undefined)
-    ;(parser as any).req.server.transfers = { maxChunkSize: 4 }
+    parser.req.server.maxUploadChunkSize = 4
     ;(parser as any).req.http.delete = remove
     ;(parser as any).queueIncompleteSnapshotSave = vi.fn().mockResolvedValue(undefined)
     parser.curSnap.local.set('published.bin', localStats)
@@ -585,7 +583,7 @@ describe('FilesParser download checkpoints', () => {
     const parser = createParser(SYNC_MODE.BOTH, false, [], vi.fn(), false, null, localPath)
     const filePath = 'documents/download.bin'
     const realTmpPath = getDownloadTmpPath(localPath, clientId, syncPathId, filePath)
-    parser.oldIncSnap.local.set(filePath, [false, 100, 10, '1', null, 4])
+    parser.oldDownloadCheckpoints.set(filePath, [false, 100, 10, '1', null])
     await fs.mkdir(path.dirname(realTmpPath))
     await fs.writeFile(realTmpPath, Buffer.alloc(12))
     await fs.utimes(realTmpPath, new Date(0), new Date(0))
@@ -593,7 +591,8 @@ describe('FilesParser download checkpoints', () => {
     try {
       await (parser as any).restoreDownloadCheckpoints()
 
-      expect(parser.curIncSnap.local.get(filePath)?.[F_STAT.INCOMPLETE_SIZE]).toBe(12)
+      expect(parser.downloadCheckpoints.get(filePath)).toEqual([false, 100, 10, '1', null])
+      await expect(fs.stat(realTmpPath)).resolves.toMatchObject({ size: 12 })
     } finally {
       await fs.rm(localPath, { force: true, recursive: true })
     }
@@ -604,7 +603,7 @@ describe('FilesParser download checkpoints', () => {
     const parser = createParser(SYNC_MODE.BOTH, false, [], vi.fn(), false, null, localPath)
     const filePath = 'documents/download.bin'
     const realTmpPath = getDownloadTmpPath(localPath, clientId, syncPathId, filePath)
-    parser.oldIncSnap.local.set(filePath, [false, 100, 10, '1', null, 4])
+    parser.oldDownloadCheckpoints.set(filePath, [false, 100, 10, '1', null])
     await fs.mkdir(path.dirname(realTmpPath))
     await fs.writeFile(realTmpPath, Buffer.alloc(12))
     const temporaryStats = await fs.lstat(realTmpPath)
@@ -613,7 +612,7 @@ describe('FilesParser download checkpoints', () => {
     try {
       await (parser as any).restoreDownloadCheckpoints()
 
-      expect(parser.curIncSnap.local.has(filePath)).toBe(false)
+      expect(parser.downloadCheckpoints.has(filePath)).toBe(false)
       await expect(fs.stat(realTmpPath)).rejects.toMatchObject({ code: 'ENOENT' })
     } finally {
       now.mockRestore()
@@ -626,13 +625,13 @@ describe('FilesParser download checkpoints', () => {
     const parser = createParser(SYNC_MODE.BOTH, false, [], vi.fn(), false, null, localPath)
     const filePath = 'documents/download.bin'
     const realTmpPath = getDownloadTmpPath(localPath, clientId, syncPathId, filePath)
-    parser.oldIncSnap.local.set(filePath, [false, 100, 10, '1', null, 4])
+    parser.oldDownloadCheckpoints.set(filePath, [false, 100, 10, '1', null])
     await fs.mkdir(realTmpPath, { recursive: true })
 
     try {
       await (parser as any).restoreDownloadCheckpoints()
 
-      expect(parser.curIncSnap.local.has(filePath)).toBe(false)
+      expect(parser.downloadCheckpoints.has(filePath)).toBe(false)
       await expect(fs.stat(realTmpPath)).rejects.toMatchObject({ code: 'ENOENT' })
     } finally {
       await fs.rm(localPath, { force: true, recursive: true })

@@ -1,10 +1,9 @@
 import path from 'node:path'
 import fs from 'node:fs/promises'
-import { createReadStream, ReadStream } from 'node:fs'
 import { setTimeout } from 'node:timers/promises'
 import { DiffParser } from './diff'
 import { RequestsManager } from './requests'
-import { DEFAULT_HIGH_WATER_MARK, F_ACTION, F_STAT, SIDE, SYMBOLS } from '../constants/handlers'
+import { F_ACTION, F_STAT, SIDE, SYMBOLS } from '../constants/handlers'
 import {
   checkParentDir,
   checksumFile,
@@ -26,7 +25,6 @@ import { API } from '../constants/requests'
 import type { SyncTransfer } from '../interfaces/sync-transfer.interface'
 import type { SyncFileStats } from '../interfaces/sync-diff.interface'
 import { SIDE_STATE } from '../constants/diff'
-import { AxiosExtendedRequestConfig } from '../interfaces/request.interface'
 import { UploadSessionManager } from './upload-session'
 
 export class Sync {
@@ -204,7 +202,7 @@ export class Sync {
     }
     const realPath = this.diff.syncPath.localRealPathFrom(filePath)
     let realTmpPath: string | undefined
-    let hasRange: number | null = null
+    let offset: number | null = null
     let temporaryDirectoryReady = false
     try {
       if ((await isPathExistsBool(realPath)) && (await fs.stat(realPath)).isDirectory()) {
@@ -216,30 +214,30 @@ export class Sync {
       this.downloadTmpDirectoryReady ??= ensureDownloadTmpDirectory(this.diff.syncPath.localPath)
       await this.downloadTmpDirectoryReady
       temporaryDirectoryReady = true
-      hasRange = await this.hasRange(SIDE.LOCAL, filePath, fileStats, realTmpPath)
-      const check: any = this.diff.secureDiff
+      offset = await this.getDownloadOffset(filePath, fileStats, realTmpPath)
+      const check = this.diff.secureDiff
         ? { type: 'checksum', prop: F_STAT.CHECKSUM }
         : {
             type: 'size',
             prop: F_STAT.SIZE
           }
       let prop: string | number
-      if (hasRange === fileStats[F_STAT.SIZE]) {
-        if (transferProgress) transferProgress.currentSize = hasRange
-        prop = this.diff.secureDiff ? await checksumFile(realTmpPath) : hasRange
+      if (offset === fileStats[F_STAT.SIZE]) {
+        if (transferProgress) transferProgress.currentSize = offset
+        prop = this.diff.secureDiff ? await checksumFile(realTmpPath) : offset
       } else {
         const r = await this.req.http.get(this.diff.syncPath.apiFromPath(API.OPERATION, filePath), {
           responseType: 'stream',
-          ...(hasRange ? { headers: { Range: `bytes=${hasRange}-` } } : {})
+          ...(offset ? { headers: { Range: `bytes=${offset}-` } } : {})
         })
         prop = this.diff.secureDiff
-          ? await downloadAndChecksum(r.data, realTmpPath, hasRange, transferProgress)
-          : await downloadAndSize(r.data, realTmpPath, hasRange, transferProgress)
+          ? await downloadAndChecksum(r.data, realTmpPath, offset, transferProgress)
+          : await downloadAndSize(r.data, realTmpPath, offset, transferProgress)
       }
       if (prop != fileStats[check.prop]) {
         this.diff.fParser.removeFile(SIDE.REMOTE, filePath)
         // remove incomplete file and from the incomplete snapshot
-        await this.diff.fParser.removeIncomplete(SIDE.LOCAL, filePath, realTmpPath)
+        await this.diff.fParser.removeIncomplete(filePath, realTmpPath)
         this.setTransferState(transfer, `${check.type} does not match`)
         return
       }
@@ -253,12 +251,12 @@ export class Sync {
       fileStats[F_STAT.INO] = formatSyncInode((await fs.stat(realPath, { bigint: true })).ino)
       // add file to current snapshot
       this.diff.fParser.addFile(SIDE.LOCAL, filePath, fileStats)
-      // remove incomplete file and from the incomplete snapshot
-      await this.diff.fParser.removeIncomplete(SIDE.LOCAL, filePath, null, true)
+      // The file has been published, so only its checkpoint remains.
+      await this.diff.fParser.removeIncomplete(filePath)
       this.setTransferState(transfer)
     } catch (e) {
-      if (temporaryDirectoryReady && realTmpPath && hasRange === null) {
-        await this.diff.fParser.removeIncomplete(SIDE.LOCAL, filePath, realTmpPath)
+      if (temporaryDirectoryReady && realTmpPath && offset === null) {
+        await this.diff.fParser.removeIncomplete(filePath, realTmpPath)
       }
       this.diff.fParser.removeFile(SIDE.REMOTE, filePath)
       this.setTransferState(transfer, await RequestsManager.handleHttpError(e, true))
@@ -286,41 +284,7 @@ export class Sync {
         return
       }
       const transferProgress = this.transfers.add(filePath, transfer.side, transfer.action, fileStats[F_STAT.SIZE])
-      if (this.req.server.transfers) {
-        fileStats[F_STAT.INO] = await this.uploadSessionManager.upload(filePath, realPath, fileStats, diff ? 'put' : 'post', transferProgress)
-      } else {
-        const hasRange = await this.hasRange(SIDE.REMOTE, filePath, fileStats)
-        const contentLength = hasRange ? fileStats[F_STAT.SIZE] - hasRange : fileStats[F_STAT.SIZE]
-        const getStream: () => ReadStream = () => {
-          const stream = createReadStream(realPath, {
-            start: hasRange || 0,
-            highWaterMark: DEFAULT_HIGH_WATER_MARK
-          })
-          if (transferProgress) {
-            transferProgress.currentSize = hasRange || 0
-            stream.on('data', (chunk) => transferProgress.update(chunk.length))
-          }
-          return stream
-        }
-        const r = await this.req.http<{ ino: string }>({
-          method: diff ? 'put' : 'post',
-          url: this.diff.syncPath.apiFromPath(API.OPERATION, filePath),
-          headers: {
-            'Content-Length': `${contentLength}`,
-            'Content-Type': 'application/octet-stream',
-            ...(hasRange ? { 'Content-Range': `bytes ${hasRange}-${fileStats[F_STAT.SIZE] - 1}/${fileStats[F_STAT.SIZE]}` } : {})
-          },
-          params: {
-            size: fileStats[F_STAT.SIZE],
-            checksum: fileStats[F_STAT.CHECKSUM],
-            mtime: fileStats[F_STAT.MTIME]
-          },
-          data: getStream(),
-          getData: getStream
-        } as AxiosExtendedRequestConfig)
-        fileStats[F_STAT.INO] = r.data.ino
-        await this.diff.fParser.removeIncomplete(SIDE.REMOTE, filePath, null, true)
-      }
+      fileStats[F_STAT.INO] = await this.uploadSessionManager.upload(filePath, realPath, fileStats, diff ? 'put' : 'post', transferProgress)
       this.diff.fParser.addFile(SIDE.REMOTE, filePath, fileStats)
       this.setTransferState(transfer)
     } catch (e) {
@@ -689,40 +653,40 @@ export class Sync {
     }
   }
 
-  private async hasRange(side: SIDE.LOCAL | SIDE.REMOTE, filePath: string, fileStats: SyncFileStats, realTmpPath?: string): Promise<number | null> {
-    const hasLocalCheckpoint = side === SIDE.LOCAL && (await isPathExistsBool(realTmpPath))
-    let localCheckpointSize: number | undefined
-    if (hasLocalCheckpoint) {
-      const temporaryStats = await fs.lstat(realTmpPath)
-      if (!temporaryStats.isFile() || temporaryStats.isSymbolicLink()) {
-        throw new Error(`Invalid download checkpoint: ${realTmpPath}`)
-      }
-      localCheckpointSize = temporaryStats.size
+  private async getDownloadOffset(filePath: string, fileStats: SyncFileStats, realTmpPath: string): Promise<number | null> {
+    // Inspect the staging entry itself, including dangling links, before deciding whether to resume.
+    const temporaryStats = await fs.lstat(realTmpPath).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error
+      return undefined
+    })
+    if (temporaryStats && !temporaryStats.isFile()) {
+      throw new Error(`Invalid download checkpoint: ${realTmpPath}`)
     }
     if (fileStats[F_STAT.SIZE] < this.incTrackMinSize) {
       // Snapshot writes cost more than restarting small transfers, so they are intentionally not resumable.
-      if (this.diff.fParser.curIncSnap[side].has(filePath)) {
-        await this.diff.fParser.removeIncomplete(side, filePath, undefined, true)
+      if (this.diff.fParser.downloadCheckpoints.has(filePath)) {
+        await this.diff.fParser.removeIncomplete(filePath)
       }
       return null
     }
-    if (hasLocalCheckpoint || side === SIDE.REMOTE) {
-      const snapStats: SyncFileStats = this.diff.fParser.curIncSnap[side].get(filePath)
+    if (temporaryStats) {
+      const snapStats = this.diff.fParser.downloadCheckpoints.get(filePath)
       if (snapStats) {
-        // The staging file is authoritative locally; legacy remote uploads only expose the persisted offset.
-        const incompleteSize = side === SIDE.LOCAL ? localCheckpointSize : snapStats[F_STAT.INCOMPLETE_SIZE]
         const checkpointMatches = this.diff.secureDiff
           ? snapStats[F_STAT.CHECKSUM] === fileStats[F_STAT.CHECKSUM]
           : snapStats[F_STAT.SIZE] === fileStats[F_STAT.SIZE] && snapStats[F_STAT.MTIME] === fileStats[F_STAT.MTIME]
-        if (typeof incompleteSize === 'number' && Number.isSafeInteger(incompleteSize) && incompleteSize >= 0 && checkpointMatches) {
-          if (side === SIDE.REMOTE || incompleteSize <= fileStats[F_STAT.SIZE]) {
-            return incompleteSize
-          }
+        if (
+          Number.isSafeInteger(temporaryStats.size) &&
+          temporaryStats.size >= 0 &&
+          temporaryStats.size <= fileStats[F_STAT.SIZE] &&
+          checkpointMatches
+        ) {
+          return temporaryStats.size
         }
       }
-      if (side === SIDE.LOCAL) await this.diff.fParser.removeIncomplete(side, filePath, realTmpPath)
+      await this.diff.fParser.removeIncomplete(filePath, realTmpPath)
     }
-    this.diff.fParser.addIncomplete(side, filePath, [...fileStats, 0])
+    this.diff.fParser.addIncomplete(filePath, fileStats)
     return 0
   }
 

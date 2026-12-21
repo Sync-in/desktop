@@ -177,6 +177,8 @@ export function migrateSnapshotEntries(entries?: readonly (readonly [string, Syn
   for (const [filePath, fileStats] of entries ?? []) {
     if (!Array.isArray(fileStats) || fileStats.length <= F_STAT.CHECKSUM) continue
     fileStats[F_STAT.INO] = normalizeSnapshotInode(fileStats[F_STAT.INO])
+    // Drop the former download offset after the five file metadata fields.
+    if (fileStats.length > 5) fileStats.length = 5
     snapshot.set(filePath, fileStats)
   }
   return snapshot

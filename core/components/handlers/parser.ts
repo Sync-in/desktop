@@ -13,7 +13,6 @@ import {
   fileBaseName,
   genUUID,
   getSyncMtime,
-  isPathExistsBool,
   migrateSnapshotEntries,
   parseSyncSnapshot,
   regExpPathPattern,
@@ -63,13 +62,8 @@ export class FilesParser {
     local: SyncSnapShot
     remote: SyncSnapShot
   } = { local: new NormalizedMap<string, SyncFileStats>(), remote: new NormalizedMap<string, SyncFileStats>() }
-  // stored incomplete local snapshot
-  public oldIncSnap = { local: new NormalizedMap<string, SyncFileStats>() }
-  // current incomplete snapshots
-  public curIncSnap: {
-    local: SyncSnapShot
-    remote: SyncSnapShot
-  } = { local: new NormalizedMap<string, SyncFileStats>(), remote: new NormalizedMap<string, SyncFileStats>() }
+  public oldDownloadCheckpoints = new NormalizedMap<string, SyncFileStats>()
+  public downloadCheckpoints = new NormalizedMap<string, SyncFileStats>()
   public uploadSessions = new NormalizedMap<string, SyncUploadSessionRecord>()
   private readonly uploadChunkChecksums = new NormalizedMap<string, SyncUploadChunkChecksumCache>()
   // parsing errors
@@ -214,9 +208,9 @@ export class FilesParser {
     }
   }
 
-  addIncomplete(side: string, filePath: string, properties: any[]) {
-    this.curIncSnap[side].set(filePath, properties)
-    this.logger.debug(`Incomplete ${side}Added: ${filePath}`)
+  addIncomplete(filePath: string, stats: SyncFileStats) {
+    this.downloadCheckpoints.set(filePath, [...stats])
+    this.logger.debug(`Incomplete download added: ${filePath}`)
   }
 
   getUploadSession(filePath: string): SyncUploadSessionRecord | undefined {
@@ -233,7 +227,8 @@ export class FilesParser {
   }
 
   private async reconcileUploadSessions(): Promise<void> {
-    if (this.reportOnly || this.uploadSessions.size === 0) return
+    // Keep resume records until a valid transfer configuration is available.
+    if (this.reportOnly || this.uploadSessions.size === 0 || this.req.server.maxUploadChunkSize === undefined) return
 
     let changed = false
     for (const [filePath, session] of this.uploadSessions) {
@@ -245,14 +240,13 @@ export class FilesParser {
       // A matching remote file means publication succeeded even if its final response was lost.
       const publishedRemoteFile = validSession && remoteStats && !remoteStats[F_STAT.IS_DIR] && uploadSessionMatchesFileStats(session, remoteStats)
       if (
-        !this.req.server.transfers ||
         !validSession ||
         !localStats ||
         localStats[F_STAT.IS_DIR] ||
         !uploadSessionMatchesFileStats(session, localStats, true) ||
         publishedRemoteFile
       ) {
-        if (this.req.server.transfers && validSession) {
+        if (validSession) {
           await this.req.http
             .delete(this.syncPath.apiFromPath(`${API.UPLOAD_SESSION}/${session.uploadId}`, filePath), {
               skipConnectionRetry: true
@@ -276,23 +270,15 @@ export class FilesParser {
     return false
   }
 
-  async removeIncomplete(side: string, filePath: string, realPath?: string, onlySnap = false) {
-    this.curIncSnap[side].delete(filePath)
-    if (onlySnap) {
-      this.logger.debug(`Incomplete ${side} removed: ${filePath}`)
-      return
-    }
+  async removeIncomplete(filePath: string, stagingPath?: string) {
+    this.downloadCheckpoints.delete(filePath)
     try {
-      if (side === SIDE.LOCAL) {
-        if (await isPathExistsBool(realPath)) {
-          await fs.rm(realPath, { force: true, recursive: true })
-        }
-      } else {
-        await this.req.http.delete(this.syncPath.apiFromPath(API.OPERATION, filePath))
+      if (stagingPath) {
+        await fs.rm(stagingPath, { force: true, recursive: true })
       }
-      this.logger.debug(`Incomplete ${side} removed: ${filePath}`)
+      this.logger.debug(`Incomplete download removed: ${filePath}`)
     } catch (e) {
-      this.logger.warn(`Incomplete ${side} not removed: ${filePath}: ${e}`)
+      this.logger.warn(`Incomplete download not removed: ${filePath}: ${e}`)
     }
   }
 
@@ -486,9 +472,8 @@ export class FilesParser {
     ) {
       return fileStats[F_STAT.CHECKSUM]
     }
-    if (this.reportOnly || !this.req.server.transfers || this.syncPath.isDownloadMode) return await checksumFile(realPath)
-    const chunkSize = this.req.server.transfers.maxChunkSize ?? Math.max(size, 1)
-    if (size <= chunkSize) return await checksumFile(realPath)
+    const chunkSize = this.req.server.maxUploadChunkSize
+    if (this.reportOnly || this.syncPath.isDownloadMode || chunkSize == null || size <= chunkSize) return await checksumFile(realPath)
     const checksums = await checksumFileWithChunks(realPath, chunkSize)
     this.uploadChunkChecksums.set(filePath, { ...checksums, chunkSize, ino, mtime, size })
     return checksums.checksum
@@ -547,7 +532,7 @@ export class FilesParser {
 
     const trackedNames = new Set<string>()
     // Snapshot metadata identifies the transfer; the current staging-file size is authoritative for resumption.
-    for (const [filePath, fileStats] of this.oldIncSnap.local) {
+    for (const [filePath, fileStats] of this.oldDownloadCheckpoints) {
       let realTmpPath: string
       try {
         realTmpPath = getDownloadTmpPath(this.syncPath.localPath, this.req.server.authID, this.syncPath.id, filePath)
@@ -565,9 +550,7 @@ export class FilesParser {
           await fs.rm(realTmpPath, { force: true })
           continue
         }
-        const checkpoint: SyncFileStats = [...fileStats]
-        checkpoint[F_STAT.INCOMPLETE_SIZE] = stats.size
-        this.curIncSnap.local.set(filePath, checkpoint)
+        this.downloadCheckpoints.set(filePath, fileStats)
         this.logger.debug(`Incomplete ${SIDE.LOCAL}: ${filePath}`)
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
@@ -644,11 +627,11 @@ export class FilesParser {
   }
 
   private async saveIncompleteSnapshot() {
-    await this.saveSnapshot(this.iPath, this.serializeIncompleteSnapshot(this.curIncSnap.local, this.curIncSnap.remote))
+    await this.saveSnapshot(this.iPath, this.serializeIncompleteSnapshot(this.downloadCheckpoints))
   }
 
-  private serializeIncompleteSnapshot(local: SyncSnapShot, remote: SyncSnapShot): string {
-    return JSON.stringify({ local: [...local], remote: [...remote], uploads: [...this.uploadSessions] })
+  private serializeIncompleteSnapshot(local: SyncSnapShot): string {
+    return JSON.stringify({ local: [...local], uploads: [...this.uploadSessions] })
   }
 
   private queueIncompleteSnapshotSave(): Promise<void> {
@@ -673,28 +656,25 @@ export class FilesParser {
     // incomplete snapshot
     try {
       const incomplete = await this.readSnapshot('i', this.iPath)
-      const oldIncSnap = JSON.parse(incomplete.content)
+      const snapshot = JSON.parse(incomplete.content)
       if (!incomplete.legacy) {
-        this.oldIncSnap.local = new NormalizedMap(oldIncSnap.local)
-        this.uploadSessions = new NormalizedMap(oldIncSnap.uploads)
+        this.oldDownloadCheckpoints = new NormalizedMap(snapshot.local)
+        this.uploadSessions = new NormalizedMap(snapshot.uploads)
       } else {
-        this.oldIncSnap.local = migrateSnapshotEntries(oldIncSnap.local)
+        this.oldDownloadCheckpoints = migrateSnapshotEntries(snapshot.local)
         this.uploadSessions = new NormalizedMap()
-        for (const [filePath, session] of oldIncSnap.uploads || []) {
+        for (const [filePath, session] of snapshot.uploads || []) {
           if (session !== null && typeof session === 'object' && 'ino' in session) {
             session.ino = normalizeSnapshotInode(session.ino)
           }
           this.uploadSessions.set(filePath, session)
         }
         if (!this.reportOnly) {
-          // Upload sessions provide resume state. Preserve the legacy remote list when rewriting the file.
-          await this.persistMigratedSnapshot(this.iPath, () =>
-            this.serializeIncompleteSnapshot(this.oldIncSnap.local, migrateSnapshotEntries(oldIncSnap.remote))
-          )
+          await this.persistMigratedSnapshot(this.iPath, () => this.serializeIncompleteSnapshot(this.oldDownloadCheckpoints))
         }
       }
     } catch (e) {
-      this.oldIncSnap.local.clear()
+      this.oldDownloadCheckpoints.clear()
       this.uploadSessions.clear()
       this.logger.debug(`Loading incomplete snapshot: ${e}`)
     }

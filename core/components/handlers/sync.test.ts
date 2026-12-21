@@ -55,7 +55,7 @@ async function consumeUploadData(data: Buffer | Readable): Promise<Buffer> {
   return Buffer.isBuffer(data) ? data : buffer(data)
 }
 
-function createUploadHarness(session?: SyncUploadSessionRecord, chunks: string[] = []) {
+function createUploadHarness(session?: SyncUploadSessionRecord, chunks: string[] = [], withTransfers = true) {
   const http = Object.assign(vi.fn(), { delete: vi.fn().mockResolvedValue(undefined), head: vi.fn() })
   const fParser = {
     getUploadChunkChecksums: vi.fn().mockResolvedValue(chunks),
@@ -67,7 +67,7 @@ function createUploadHarness(session?: SyncUploadSessionRecord, chunks: string[]
     http,
     server: {
       identity: () => ({ id: 1, name: 'server' }),
-      transfers: { maxChunkSize: 4 }
+      maxUploadChunkSize: withTransfers ? 4 : undefined
     }
   }
   const diff = {
@@ -81,29 +81,20 @@ function createUploadHarness(session?: SyncUploadSessionRecord, chunks: string[]
   return { fParser, http, uploadSessionManager }
 }
 
-function createDownloadHarness(
-  localPath: string,
-  filePath: string,
-  remoteStats: SyncFileStats,
-  incompleteSize: number,
-  response: Buffer,
-  secureDiff = false
-) {
-  const incompleteStats: SyncFileStats = [...remoteStats]
-  incompleteStats[F_STAT.INCOMPLETE_SIZE] = incompleteSize
-  const currentIncomplete = new Map<string, SyncFileStats>([[filePath, incompleteStats]])
-  const removeIncomplete = vi.fn(async (_side: string, incompletePath: string, stagingPath?: string, onlySnap = false) => {
-    currentIncomplete.delete(incompletePath)
-    if (!onlySnap && stagingPath) await fs.rm(stagingPath, { force: true })
+function createDownloadHarness(localPath: string, filePath: string, remoteStats: SyncFileStats, response: Buffer, secureDiff = false) {
+  const downloadCheckpoints = new Map<string, SyncFileStats>([[filePath, [...remoteStats]]])
+  const removeIncomplete = vi.fn(async (incompletePath: string, stagingPath?: string) => {
+    downloadCheckpoints.delete(incompletePath)
+    if (stagingPath) await fs.rm(stagingPath, { force: true })
   })
   const addFile = vi.fn()
   const get = vi.fn().mockResolvedValue({ data: Readable.from([response]) })
   const fParser = {
     addFile,
-    addIncomplete: vi.fn((side: string, incompletePath: string, stats: SyncFileStats) => {
-      if (side === SIDE.LOCAL) currentIncomplete.set(incompletePath, stats)
+    addIncomplete: vi.fn((incompletePath: string, stats: SyncFileStats) => {
+      downloadCheckpoints.set(incompletePath, [...stats])
     }),
-    curIncSnap: { local: currentIncomplete },
+    downloadCheckpoints,
     curSnap: { remote: new Map([[filePath, remoteStats]]) },
     removeFile: vi.fn(),
     removeIncomplete
@@ -126,7 +117,7 @@ function createDownloadHarness(
     req: { http: { get }, server: { authID: downloadClientId } },
     transfers
   })
-  return { addFile, get, removeIncomplete, sync, transfers }
+  return { addFile, downloadCheckpoints, get, removeIncomplete, sync, transfers }
 }
 
 describe('Sync downloads', () => {
@@ -137,7 +128,7 @@ describe('Sync downloads', () => {
     const formerTemporaryPath = path.join(localPath, `.sync-in.${filePath}`)
     const realTmpPath = getDownloadTmpPath(localPath, downloadClientId, downloadSyncPathId, filePath)
     const remoteStats = fileStats(8, null)
-    const { addFile, get, removeIncomplete, sync, transfers } = createDownloadHarness(localPath, filePath, remoteStats, 4, Buffer.from('efgh'))
+    const { addFile, get, removeIncomplete, sync, transfers } = createDownloadHarness(localPath, filePath, remoteStats, Buffer.from('efgh'))
     await fs.mkdir(path.dirname(realTmpPath), { recursive: true })
     await fs.writeFile(realTmpPath, 'abcd')
     await fs.writeFile(formerTemporaryPath, 'user data')
@@ -149,7 +140,7 @@ describe('Sync downloads', () => {
       await expect(fs.readFile(realPath, 'utf8')).resolves.toBe('abcdefgh')
       await expect(fs.readFile(formerTemporaryPath, 'utf8')).resolves.toBe('user data')
       await expect(fs.stat(realTmpPath)).rejects.toMatchObject({ code: 'ENOENT' })
-      expect(removeIncomplete).toHaveBeenCalledWith(SIDE.LOCAL, filePath, null, true)
+      expect(removeIncomplete).toHaveBeenCalledWith(filePath)
       expect(addFile).toHaveBeenCalledWith(SIDE.LOCAL, filePath, expect.any(Array))
       expect(transfers.done).toHaveBeenCalledWith(expect.objectContaining({ file: filePath, ok: true }))
     } finally {
@@ -163,7 +154,7 @@ describe('Sync downloads', () => {
     const content = Buffer.from('abcdefgh')
     const remoteStats = fileStats(content.length, crypto.createHash(SYNC_CHECKSUM_ALG).update(content).digest('hex'))
     const realTmpPath = getDownloadTmpPath(localPath, downloadClientId, downloadSyncPathId, filePath)
-    const { get, sync, transfers } = createDownloadHarness(localPath, filePath, remoteStats, content.length, Buffer.alloc(0), true)
+    const { get, sync, transfers } = createDownloadHarness(localPath, filePath, remoteStats, Buffer.alloc(0), true)
     await fs.mkdir(path.dirname(realTmpPath), { recursive: true })
     await fs.writeFile(realTmpPath, content)
 
@@ -190,7 +181,7 @@ describe('Sync downloads', () => {
     const remoteStats = fileStats(content.length, null, '1', remoteMtime)
     const realPath = path.join(localPath, filePath)
     const realTmpPath = getDownloadTmpPath(localPath, downloadClientId, downloadSyncPathId, filePath)
-    const { sync, transfers } = createDownloadHarness(localPath, filePath, remoteStats, content.length, Buffer.alloc(0))
+    const { sync, transfers } = createDownloadHarness(localPath, filePath, remoteStats, Buffer.alloc(0))
     const move = vi.spyOn(fse, 'move').mockImplementationOnce(async (source, destination) => {
       await fs.copyFile(source, destination)
       await fs.rm(source)
@@ -214,19 +205,16 @@ describe('Sync downloads', () => {
     }
   })
 
-  it('uses the current staging size when the stored offset is stale', async () => {
+  it('restarts from zero when the staging file is missing', async () => {
     const localPath = await fs.mkdtemp(path.join(os.tmpdir(), 'sync-in-download-'))
-    const filePath = 'stale-offset.bin'
+    const filePath = 'missing-checkpoint.bin'
     const remoteStats = fileStats(8, null)
-    const realTmpPath = getDownloadTmpPath(localPath, downloadClientId, downloadSyncPathId, filePath)
-    const { get, sync } = createDownloadHarness(localPath, filePath, remoteStats, remoteStats[F_STAT.SIZE], Buffer.from('efgh'))
-    await fs.mkdir(path.dirname(realTmpPath), { recursive: true })
-    await fs.writeFile(realTmpPath, 'abcd')
+    const { get, sync } = createDownloadHarness(localPath, filePath, remoteStats, Buffer.from('abcdefgh'))
 
     try {
       await (sync as any).download(filePath)
 
-      expect(get).toHaveBeenCalledWith(expect.any(String), { headers: { Range: 'bytes=4-' }, responseType: 'stream' })
+      expect(get).toHaveBeenCalledWith(expect.any(String), { responseType: 'stream' })
       await expect(fs.readFile(path.join(localPath, filePath), 'utf8')).resolves.toBe('abcdefgh')
     } finally {
       await fs.rm(localPath, { force: true, recursive: true })
@@ -238,8 +226,8 @@ describe('Sync downloads', () => {
     const filePath = 'replaced.bin'
     const remoteStats = fileStats(8, null, '1', 20)
     const realTmpPath = getDownloadTmpPath(localPath, downloadClientId, downloadSyncPathId, filePath)
-    const { get, sync } = createDownloadHarness(localPath, filePath, remoteStats, 4, Buffer.from('WXYZ1234'))
-    ;(sync as any).diff.fParser.curIncSnap.local.set(filePath, fileStats(8, null, '1', 10))
+    const { downloadCheckpoints, get, sync } = createDownloadHarness(localPath, filePath, remoteStats, Buffer.from('WXYZ1234'))
+    downloadCheckpoints.set(filePath, fileStats(8, null, '1', 10))
     await fs.mkdir(path.dirname(realTmpPath), { recursive: true })
     await fs.writeFile(realTmpPath, 'abcd')
 
@@ -251,31 +239,6 @@ describe('Sync downloads', () => {
     } finally {
       await fs.rm(localPath, { force: true, recursive: true })
     }
-  })
-})
-
-describe('Sync legacy ranges', () => {
-  it('does not delete the remote destination when initializing an upload checkpoint', async () => {
-    const addIncomplete = vi.fn()
-    const removeIncomplete = vi.fn()
-    const sync = Object.create(Sync.prototype) as Sync
-    Object.assign(sync, {
-      diff: {
-        fParser: {
-          addIncomplete,
-          curIncSnap: { remote: new Map<string, SyncFileStats>() },
-          removeIncomplete
-        },
-        secureDiff: false
-      },
-      incTrackMinSize: 1
-    })
-    const stats = fileStats(8, null)
-
-    await expect((sync as any).hasRange(SIDE.REMOTE, 'upload.bin', stats)).resolves.toBe(0)
-
-    expect(removeIncomplete).not.toHaveBeenCalled()
-    expect(addIncomplete).toHaveBeenCalledWith(SIDE.REMOTE, 'upload.bin', [...stats, 0])
   })
 })
 
@@ -375,6 +338,17 @@ describe('Sync local moves', () => {
 })
 
 describe('UploadSessionManager', () => {
+  it('rejects uploads without a server chunk size before accessing the session', async () => {
+    const { fParser, http, uploadSessionManager } = createUploadHarness(undefined, [], false)
+
+    await expect(uploadSessionManager.upload('file.bin', 'file.bin', fileStats(8, null), 'post')).rejects.toThrow(
+      'Missing or invalid server upload chunk size'
+    )
+
+    expect(fParser.getUploadSession).not.toHaveBeenCalled()
+    expect(http).not.toHaveBeenCalled()
+  })
+
   it('reads repeated ranges without creating streams on the pinned file handle', async () => {
     const content = Buffer.from('abcdefghijkl')
     const source = await createUploadSource(content, null)

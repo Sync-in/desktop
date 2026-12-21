@@ -1,43 +1,53 @@
 import { AxiosError } from 'axios'
 import { describe, expect, it, vi } from 'vitest'
-import { SYNC_UPLOAD_SESSION_MIN_CHUNK_SIZE } from '../constants/requests'
-import { parseTransfersCapability } from '../utils/upload-session'
+import { API, SYNC_UPLOAD_SESSION_MIN_CHUNK_SIZE } from '../constants/requests'
+import { parseMaxUploadChunkSize } from '../utils/upload-session'
 import { RequestsManager } from './requests'
 
-describe('RequestsManager transfer capability negotiation', () => {
-  it('uses the legacy transfer path when the server advertises no capability', () => {
-    expect(parseTransfersCapability(undefined)).toBeUndefined()
+describe('Server upload chunk size', () => {
+  it('leaves an absent chunk size unset', () => {
+    expect(parseMaxUploadChunkSize(undefined)).toBeUndefined()
   })
 
   it.each([0, -1, 1.5, 999_999, Number.MAX_SAFE_INTEGER + 1, '1000000'])('ignores invalid maxChunkSize value %j', (maxChunkSize) => {
-    expect(parseTransfersCapability({ maxChunkSize })).toBeUndefined()
+    expect(parseMaxUploadChunkSize(maxChunkSize)).toBeUndefined()
   })
 
   it('accepts an unbounded chunk size', () => {
-    const capability = { maxChunkSize: null }
-
-    expect(parseTransfersCapability(capability)).toEqual(capability)
+    expect(parseMaxUploadChunkSize(null)).toBeNull()
   })
 
   it('accepts the minimum supported chunk size', () => {
-    const capability = { maxChunkSize: SYNC_UPLOAD_SESSION_MIN_CHUNK_SIZE }
-
-    expect(parseTransfersCapability(capability)).toEqual(capability)
+    expect(parseMaxUploadChunkSize(SYNC_UPLOAD_SESSION_MIN_CHUNK_SIZE)).toBe(SYNC_UPLOAD_SESSION_MIN_CHUNK_SIZE)
   })
 })
 
 describe('RequestsManager access-token initialization', () => {
-  it('authenticates before synchronization when no access token exists', async () => {
+  it('loads the server transfer configuration at authentication and keeps it on token refresh', async () => {
     const requests = Object.create(RequestsManager.prototype) as RequestsManager
     requests.server = { accessToken: null, authentication: null } as any
     ;(requests as any).httpController = new AbortController()
-    const getToken = vi.spyOn(requests as any, 'getToken').mockResolvedValue(undefined)
-    const setToken = vi.spyOn(requests as any, 'setToken').mockReturnValue(undefined)
+    const post = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: {
+          access: 'access-token',
+          refresh: 'refresh-token',
+          server: { files: { transfers: { maxChunkSize: SYNC_UPLOAD_SESSION_MIN_CHUNK_SIZE } } }
+        }
+      })
+      .mockResolvedValueOnce({ data: { access: 'updated-access-token', refresh: 'refresh-token' } })
+    requests.http = { post, defaults: { headers: {} } } as any
 
     await requests.ensureAccessToken()
 
-    expect(getToken).toHaveBeenCalledOnce()
-    expect(setToken).toHaveBeenCalledOnce()
+    expect(post).toHaveBeenCalledWith(API.AUTH_TOKEN, expect.any(Object))
+    expect(requests.server.maxUploadChunkSize).toBe(SYNC_UPLOAD_SESSION_MIN_CHUNK_SIZE)
+
+    await (requests as any).refreshToken()
+
+    expect(requests.server.accessToken).toBe('updated-access-token')
+    expect(requests.server.maxUploadChunkSize).toBe(SYNC_UPLOAD_SESSION_MIN_CHUNK_SIZE)
   })
 
   it('shares one authentication between parallel syncs and applies its token to both clients', async () => {

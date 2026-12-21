@@ -12,7 +12,7 @@ import { SYNC_PROTOCOL_VERSION } from '../constants/auth'
 export const snapshotSides = ['l', 'r', 'i']
 
 export class SyncPath {
-  id = 0
+  id: string
   name: string
   localPath: string
   remotePath: string
@@ -33,7 +33,7 @@ export class SyncPath {
   filters: string[]
 
   constructor(data: any, add = false) {
-    this.id = data.id || this.id
+    this.id = data.id ? String(data.id) : ''
     this.name = data.name || this.name
     this.localPath = data.localPath
     this.remotePath = data.remotePath
@@ -210,12 +210,6 @@ export class SyncPath {
       'remotePath',
       'permissions'
     ]
-  }
-
-  update(data: any) {
-    for (const [k, v] of Object.entries(data)) {
-      this[k] = v
-    }
   }
 
   settings(): SyncPathSettings {

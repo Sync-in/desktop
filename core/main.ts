@@ -3,18 +3,19 @@ import { ServersManager } from './components/handlers/servers'
 import { SyncManager } from './components/main'
 import { CORE, coreEvents } from './components/handlers/events'
 import { Server } from './components/models/server'
-import { findByNameOrID, formatSyncServerError } from './components/utils/functions'
+import { findByNameOrID, findSyncPathByNameOrId, formatSyncServerError } from './components/utils/functions'
 import { SyncPath } from './components/models/syncpath'
 import { EventEmitter } from 'events'
 import { PathsManager } from './components/handlers/paths'
 import { CLIENT_TOKEN_EXPIRED_ERROR, SYNC_CLIENT_TYPE } from './components/constants/auth'
 import { SYNC_SERVER_VERSION_REQUIRED_ERROR } from './components/constants/errors'
+import type { SyncRunFilter, SyncStopFilter } from './components/interfaces/sync-filter.interface'
 
 const mainLogger = getLogger('Runner')
 
 export class RunManager {
   private mustExit = false
-  private currentSyncs: { serverId: number; serverName: string; syncPathIds: number[] }[] = []
+  private currentSyncs: { serverId: number; serverName: string; syncPathIds: string[] }[] = []
   private readonly syncManagers = new Set<SyncManager>()
   // only used for desktop app
   private readonly appEvents: EventEmitter
@@ -43,7 +44,7 @@ export class RunManager {
     })
   }
 
-  async run(filter = { server: undefined, paths: undefined }, reportOnly = false, async = true, onIncompatibleProtocol?: (message: string) => void) {
+  async run(filter: SyncRunFilter = {}, reportOnly = false, async = true, onIncompatibleProtocol?: (message: string) => void) {
     for (const server of this.getServers(filter.server)) {
       if (this.mustExit) {
         break
@@ -138,7 +139,7 @@ export class RunManager {
     }
   }
 
-  private stopSyncManagers(sync: { server: number; paths: number[] } = null, reportOnly?: boolean) {
+  private stopSyncManagers(sync: SyncStopFilter = null, reportOnly?: boolean) {
     for (const syncManager of this.syncManagers) {
       syncManager.checkBeforeStop(sync, reportOnly)
     }
@@ -158,9 +159,9 @@ export class RunManager {
     }
   }
 
-  private getPaths(server: Server, filterPaths?: (number | string)[]): SyncPath[] {
+  private getPaths(server: Server, filterPaths?: string[]): SyncPath[] {
     if (filterPaths) {
-      const syncPaths: SyncPath[] = filterPaths.map((sp) => findByNameOrID(sp, server.syncPaths)).filter(Boolean)
+      const syncPaths: SyncPath[] = filterPaths.map((selector) => findSyncPathByNameOrId(selector, server.syncPaths)).filter(Boolean)
       if (syncPaths.length) {
         return syncPaths.filter((sp) => sp.enabled)
       } else {

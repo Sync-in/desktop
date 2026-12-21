@@ -49,7 +49,7 @@ vi.mock('../utils/functions', async (importOriginal) => {
 
 const file: SyncFileStats = [false, 4, 10, '1', null]
 const clientId = '00000000-0000-4000-8000-000000000001'
-const syncPathId = 17
+const syncPathId = '17'
 
 function createParser(
   mode: SYNC_MODE,
@@ -58,10 +58,11 @@ function createParser(
   post = vi.fn(),
   reportOnly = false,
   appEvents: EventEmitter | null = null,
-  localPath = '/local/media'
+  localPath = '/local/media',
+  pathId: string | number = syncPathId
 ): FilesParser {
   const syncPath = new SyncPath({
-    id: syncPathId,
+    id: pathId,
     name: 'Media',
     localPath,
     remotePath: 'PERSONAL/media',
@@ -162,18 +163,19 @@ describe('FilesParser snapshot migration', () => {
   })
 
   it('migrates legacy snapshots on sync load and leaves them on disk in report mode', async () => {
+    const legacyPathId = 17
     const snapshotDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'sync-in-parser-snapshots-'))
     const getSnapshotPath = SyncPath.prototype.getSnapshotPath
     const snapshotPath = vi.spyOn(SyncPath.prototype, 'getSnapshotPath').mockImplementation(function (side, serverId, legacy) {
       return path.join(snapshotDirectory, path.basename(getSnapshotPath.call(this, side, serverId, legacy)))
     })
     const normalizeInode = vi.spyOn(syncInode, 'normalizeSnapshotInode')
-    const localPath = path.join(snapshotDirectory, `l_1_${syncPathId}.v${SYNC_PROTOCOL_VERSION}.json`)
-    const remotePath = path.join(snapshotDirectory, `r_1_${syncPathId}.v${SYNC_PROTOCOL_VERSION}.json`)
-    const incompletePath = path.join(snapshotDirectory, `i_1_${syncPathId}.v${SYNC_PROTOCOL_VERSION}.json`)
-    const legacyLocalPath = path.join(snapshotDirectory, `l_1_${syncPathId}.json`)
-    const legacyRemotePath = path.join(snapshotDirectory, `r_1_${syncPathId}.json`)
-    const legacyIncompletePath = path.join(snapshotDirectory, `i_1_${syncPathId}.json`)
+    const localPath = path.join(snapshotDirectory, `l_1_${legacyPathId}.v${SYNC_PROTOCOL_VERSION}.json`)
+    const remotePath = path.join(snapshotDirectory, `r_1_${legacyPathId}.v${SYNC_PROTOCOL_VERSION}.json`)
+    const incompletePath = path.join(snapshotDirectory, `i_1_${legacyPathId}.v${SYNC_PROTOCOL_VERSION}.json`)
+    const legacyLocalPath = path.join(snapshotDirectory, `l_1_${legacyPathId}.json`)
+    const legacyRemotePath = path.join(snapshotDirectory, `r_1_${legacyPathId}.json`)
+    const legacyIncompletePath = path.join(snapshotDirectory, `i_1_${legacyPathId}.json`)
     const unsafeInode = Number.MAX_SAFE_INTEGER + 1
     const localSnapshot = JSON.stringify([
       ['bad.bin', null],
@@ -254,7 +256,8 @@ describe('FilesParser snapshot migration', () => {
         fs.writeFile(legacyIncompletePath, '{}')
       ])
       normalizeInode.mockClear()
-      const resumed = createParser(SYNC_MODE.BOTH, false)
+      const resumed = createParser(SYNC_MODE.BOTH, false, [], vi.fn(), false, null, snapshotDirectory, legacyPathId)
+      expect((resumed as any).syncPath.id).toBe(syncPathId)
       const renameSnapshot = vi.spyOn(fs, 'rename').mockRejectedValueOnce(new Error('Cannot replace local snapshot'))
       try {
         await (resumed as any).loadSnapShots()
@@ -646,7 +649,7 @@ describe('FilesParser download checkpoints', () => {
     const invalidOwnedName = `${getDownloadTmpPrefix(clientId, syncPathId)}${'e'.repeat(64)}.part`
     const foreignNames = [
       `desktop-00000000-0000-4000-8000-000000000002-sync-path-${syncPathId}-download-${'b'.repeat(64)}.part`,
-      `desktop-${clientId}-sync-path-${syncPathId + 1}-download-${'c'.repeat(64)}.part`,
+      `desktop-${clientId}-sync-path-18-download-${'c'.repeat(64)}.part`,
       `server-user-42-download-${'d'.repeat(64)}.part`,
       'unknown.part'
     ]

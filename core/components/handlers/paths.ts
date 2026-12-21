@@ -1,4 +1,4 @@
-import { findByNameOrID, isPathExistsBool, regexSlash } from '../utils/functions'
+import { findSyncPathByNameOrId, isPathExistsBool, regexSlash } from '../utils/functions'
 import { cleanupDownloadTmpFiles } from '../utils/download-checkpoints'
 import { RequestsManager } from './requests'
 import { getLogger } from './loggers'
@@ -9,8 +9,7 @@ import { ServersManager } from './servers'
 import fs from 'node:fs/promises'
 import { CORE, coreEvents } from './events'
 import { API } from '../constants/requests'
-import { SyncPathSettings } from '../interfaces/sync-path-settings.interface'
-import { AxiosResponse } from 'axios'
+import type { SyncPathsDiff, SyncPathUpdate } from '../interfaces/sync-path-settings.interface'
 import { DIFF_MODE, SYNC_MODE } from '../constants/diff'
 import { SYNC_PATH_REPOSITORY } from '../constants/paths'
 
@@ -29,8 +28,8 @@ export class PathsManager {
     const syncPath = new SyncPath(data, true)
     await this.checkPaths(syncPath)
     try {
-      const r = await this.req.http.post<{ id: number; permissions: string }>(`${API.PATHS}/${syncPath.remotePath}`, syncPath.settings())
-      if (!r.data?.id || !(typeof r.data?.permissions === 'string')) {
+      const r = await this.req.http.post<{ id: string; permissions: string }>(`${API.PATHS}/${syncPath.remotePath}`, syncPath.settings())
+      if (typeof r.data?.id !== 'string' || !r.data.id || typeof r.data.permissions !== 'string') {
         throw new Error('Path id or permissions were not provided in server response')
       }
       syncPath.id = r.data.id
@@ -47,8 +46,8 @@ export class PathsManager {
     }
   }
 
-  public async remove(pathNameOrID: string | number, doOnServer = true): Promise<SyncPath> {
-    const syncPath: SyncPath = this.findSyncPath(pathNameOrID)
+  public async remove(pathNameOrId: string, doOnServer = true): Promise<SyncPath> {
+    const syncPath = this.findSyncPath(pathNameOrId, !doOnServer)
     if (doOnServer) {
       try {
         await this.req.http.delete(`${API.PATHS}/${syncPath.id}`)
@@ -60,74 +59,62 @@ export class PathsManager {
     await syncPath.removeSnapShots(this.req.server.id)
     await syncPath.removeLogs(this.req.server.id)
     this.server.syncPaths = this.server.syncPaths.filter((p: SyncPath) => p.id !== syncPath.id)
-    coreEvents.emit(CORE.SAVE_SETTINGS, true)
+    if (doOnServer) coreEvents.emit(CORE.SAVE_SETTINGS, true)
     logger.warn(`Path ${syncPath.name} (${syncPath.id}) was removed`)
     return syncPath
   }
 
   public async update(): Promise<boolean> {
-    const syncPaths: Partial<SyncPathSettings>[] = this.server.syncPaths.map((syncPath: SyncPath) => ({ ...syncPath.settings(), id: syncPath.id }))
-    let r: AxiosResponse<
-      {
-        add: SyncPath[]
-        delete: number[]
-        update: Partial<Record<keyof SyncPathSettings, any>>[]
-      },
-      unknown
-    >
+    const syncPaths = this.server.syncPaths.map((syncPath) => ({ ...syncPath.settings(), id: syncPath.id }))
+    let changes: SyncPathsDiff
     try {
-      r = await this.req.http.put(API.PATHS, syncPaths)
+      changes = (await this.req.http.put<SyncPathsDiff>(API.PATHS, syncPaths)).data
     } catch (e) {
       throw new Error(await RequestsManager.handleHttpError(e, true), { cause: e })
     }
-    let hasChanges = false
-    for (const path of r.data.update) {
-      hasChanges = true
+    if (!changes.update.length && !changes.delete.length && !changes.add.length) return false
+
+    for (const path of changes.update) {
       try {
         await this.set(path, false)
       } catch (e) {
         logger.error(e)
       }
     }
-    for (const id of r.data.delete) {
-      hasChanges = true
+    for (const id of changes.delete) {
       try {
         await this.remove(id, false)
       } catch (e) {
         logger.error(e)
       }
     }
-    for (const path of r.data.add) {
-      hasChanges = true
-      let syncPath = findByNameOrID(path.id, this.server.syncPaths)
-      if (syncPath) {
-        syncPath.update(path)
-        logger.warn(`Path ${syncPath.name} (${syncPath.id}) already exists, just update configuration`)
-      } else {
-        syncPath = new SyncPath(path, true)
-        syncPath.id = path.id
-        try {
-          await this.checkPaths(syncPath)
-          this.server.addSync(syncPath)
-          logger.warn(`Path ${syncPath.name} (${syncPath.id}) was added`)
-        } catch (e) {
-          logger.warn(`Path ${syncPath.name} (${syncPath.id}) could not be added - ${e}`)
-        }
+    for (const path of changes.add) {
+      const existingPath = this.server.syncPaths.find((syncPath) => syncPath.id === path.id)
+      if (existingPath) {
+        Object.assign(existingPath, path)
+        logger.warn(`Path ${existingPath.name} (${existingPath.id}) already exists, just update configuration`)
+        continue
+      }
+      const syncPath = new SyncPath(path, true)
+      try {
+        await this.checkPaths(syncPath)
+        this.server.addSync(syncPath)
+        logger.warn(`Path ${syncPath.name} (${syncPath.id}) was added`)
+      } catch (e) {
+        logger.warn(`Path ${syncPath.name} (${syncPath.id}) could not be added - ${e}`)
       }
     }
-    if (hasChanges) {
-      coreEvents.emit(CORE.SAVE_SETTINGS, true)
-    }
-    return hasChanges
+    coreEvents.emit(CORE.SAVE_SETTINGS, true)
+    return true
   }
 
-  public async set(data: Partial<SyncPath> | any, doOnServer = true): Promise<SyncPath> {
+  public async set(data: SyncPathUpdate, doOnServer = true): Promise<SyncPath> {
     logger.info(`Update : ${JSON.stringify(data)}`)
-    const syncPath: SyncPath = this.findSyncPath(data.id || data.path)
+    const syncPath = this.findSyncPath(data.id || data.path, !!data.id)
     if (data.name) {
       if (syncPath.name.toLowerCase() === data.name.toLowerCase()) {
         syncPath.name = data.name
-      } else if (!findByNameOrID(data.name, this.server.syncPaths)) {
+      } else if (!this.server.syncPaths.some((path) => path.name.toLowerCase() === data.name.toLowerCase())) {
         syncPath.name = data.name
       }
     }
@@ -137,27 +124,23 @@ export class PathsManager {
       }
       syncPath[attr] = data[attr]
     }
-    let hasBeenSaved = false
     if (doOnServer) {
       syncPath.updateTimestamp()
-      hasBeenSaved = await this.update()
-    }
-    if (!hasBeenSaved) {
-      coreEvents.emit(CORE.SAVE_SETTINGS, true)
+      if (!(await this.update())) coreEvents.emit(CORE.SAVE_SETTINGS, true)
     }
     return syncPath
   }
 
-  public async flush(pathNameOrID: string | number): Promise<SyncPath> {
-    const syncPath = this.findSyncPath(pathNameOrID)
+  public async flush(pathNameOrId: string): Promise<SyncPath> {
+    const syncPath = this.findSyncPath(pathNameOrId)
     await syncPath.removeSnapShots(this.req.server.id)
     return syncPath
   }
 
-  private findSyncPath(pathNameOrID: string | number): SyncPath {
-    const syncPath: SyncPath = findByNameOrID(pathNameOrID, this.server.syncPaths)
+  private findSyncPath(selector: string, byId = false): SyncPath {
+    const syncPath = byId ? this.server.syncPaths.find((path) => path.id === selector) : findSyncPathByNameOrId(selector, this.server.syncPaths)
     if (!syncPath) {
-      throw `Path ${pathNameOrID} not found`
+      throw `Path ${selector} not found`
     }
     return syncPath
   }

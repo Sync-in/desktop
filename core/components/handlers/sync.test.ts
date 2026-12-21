@@ -17,7 +17,7 @@ import { UploadSessionManager } from './upload-session'
 
 const globalChecksum = 'a'.repeat(64)
 const downloadClientId = '00000000-0000-4000-8000-000000000001'
-const downloadSyncPathId = 17
+const downloadSyncPathId = '9007199254740993'
 
 function uploadResponse(size: number, state: SyncUploadSessionState, ino?: string, offset = size, validatedOffset = offset) {
   return {
@@ -74,7 +74,7 @@ function createUploadHarness(session?: SyncUploadSessionRecord, chunks: string[]
     fParser,
     syncPath: {
       apiFromPath: (route: string, filePath: string) => `${route}/${filePath}`,
-      identity: () => ({ id: 1, name: 'sync' })
+      identity: () => ({ id: '1', name: 'sync' })
     }
   }
   const uploadSessionManager = new UploadSessionManager(req as any, fParser as any, diff.syncPath as any, { warn: vi.fn() } as any, 20 * 1024 ** 2)
@@ -136,6 +136,7 @@ describe('Sync downloads', () => {
     try {
       await (sync as any).download(filePath)
 
+      expect(path.basename(realTmpPath)).toContain(`desktop-${downloadClientId}-sync-path-${downloadSyncPathId}-download-`)
       expect(get).toHaveBeenCalledWith(expect.any(String), { headers: { Range: 'bytes=4-' }, responseType: 'stream' })
       await expect(fs.readFile(realPath, 'utf8')).resolves.toBe('abcdefgh')
       await expect(fs.readFile(formerTemporaryPath, 'utf8')).resolves.toBe('user data')

@@ -35,7 +35,7 @@ export interface ServerTargetCommandOptions {
 }
 
 export interface PathTargetCommandOptions extends ServerTargetCommandOptions {
-  path: NameOrId
+  path: string
 }
 
 export interface PathAddCommandOptions extends ServerTargetCommandOptions {

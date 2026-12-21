@@ -66,7 +66,7 @@ export function registerPathCommands(program: Command): void {
     .alias('rm')
     .description('Remove a synced path')
     .requiredOption('-s, --server <server>', 'Given id or name to identify the server', parseNameOrId)
-    .requiredOption('-p, --path <path>', 'Given id or name to identify the synced path', parseNameOrId)
+    .requiredOption('-p, --path <path>', 'Given id or name to identify the synced path')
     .action(async (options: PathTargetCommandOptions) => {
       try {
         const manager = new PathsManager(options.server)
@@ -84,7 +84,7 @@ export function registerPathCommands(program: Command): void {
     .alias('vi')
     .description('Set options to a synced path')
     .requiredOption('-s, --server <server>', 'Given id or name to identify the server', parseNameOrId)
-    .requiredOption('-p, --path <path>', 'Given id or name to identify the synced path', parseNameOrId)
+    .requiredOption('-p, --path <path>', 'Given id or name to identify the synced path')
     .option('-n, --name <name>', 'Defines the sync name')
     .addOption(new Option('-m, --mode <mode>', 'Defines the sync mode').choices(Object.values(SYNC_MODE)))
     .addOption(new Option('--ignore-delete <boolean>', 'Enable or disable deletion synchronization').argParser(parseBoolean))
@@ -126,7 +126,7 @@ export function registerPathCommands(program: Command): void {
     .alias('reset')
     .description('Flush snapshots from a synced path')
     .requiredOption('-s, --server <server>', 'Given id or name to identify the server', parseNameOrId)
-    .requiredOption('-p, --path <path>', 'Given id or name to identify the synced path', parseNameOrId)
+    .requiredOption('-p, --path <path>', 'Given id or name to identify the synced path')
     .action(async (options: PathTargetCommandOptions) => {
       try {
         const manager = new PathsManager(options.server)

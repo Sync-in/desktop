@@ -145,7 +145,7 @@ export class TrayManager {
     return [helpMenu('About', true)]
   }
 
-  private startSync(ev: { srvId: number; spId: number }) {
+  private startSync(ev: { srvId: number; spId: string[] | null }) {
     coreEvents.emit(CORE.SYNC_START, { server: ev.srvId, paths: ev.spId }, false, true)
   }
 

@@ -11,11 +11,11 @@ export interface SyncTransfer {
   mime?: string
   error?: string
   serverId?: number
-  syncPathId?: number
+  syncPathId?: string
   progress?: { currentSize: string; totalSize: string; percent: string }
 }
 
 export interface SyncTransferContext {
   server: { id: number; name: string }
-  path: { id: number; name: string }
+  path: { id: string; name: string }
 }

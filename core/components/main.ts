@@ -10,6 +10,7 @@ import { CORE, coreEvents } from './handlers/events'
 import { getLogger } from './handlers/loggers'
 import { SyncInstance } from './models/sync'
 import { SyncStatus } from './interfaces/sync-status.interface'
+import type { SyncStopFilter } from './interfaces/sync-filter.interface'
 import { SIDE } from './constants/handlers'
 
 export class SyncManager {
@@ -93,7 +94,7 @@ export class SyncManager {
     }
   }
 
-  checkBeforeStop(sync: { server: number; paths: number[] } = null, reportOnly?: boolean) {
+  checkBeforeStop(sync: SyncStopFilter = null, reportOnly?: boolean) {
     if (sync && sync.server !== this.server.id) {
       return
     }

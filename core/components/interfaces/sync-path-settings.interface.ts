@@ -15,3 +15,14 @@ export interface SyncPathSettings {
   timestamp: number
   lastSync: Date
 }
+
+export interface SyncPathsDiff {
+  add: (SyncPathSettings & { id: string })[]
+  delete: string[]
+  update: (Partial<SyncPathSettings> & { id: string })[]
+}
+
+export interface SyncPathUpdate extends Partial<SyncPathSettings> {
+  id?: string
+  path?: string
+}

@@ -13,6 +13,7 @@ import crypto, { type Hash } from 'node:crypto'
 import type { SyncFileStats, SyncSnapShot } from '../interfaces/sync-diff.interface'
 import type { ThrottledFunction } from '../interfaces/throttled.interface'
 import type { SyncFileChunkChecksums } from '../interfaces/sync-upload-session.interface'
+import type { SyncPath } from '../models/syncpath'
 import { NormalizedMap } from './normalizedMap'
 import { normalizeSnapshotInode } from './sync-inode'
 import { pipeline } from 'node:stream/promises'
@@ -299,6 +300,15 @@ export function findByNameOrID<T extends { id: number; name: string }>(nameOrID:
     e = store.find((s) => nameOrID === s.id)
   }
   return e
+}
+
+export function findSyncPathByNameOrId(selector: string, paths: SyncPath[]): SyncPath | undefined {
+  if (!selector) return undefined
+  if (/^\d+$/.test(selector)) {
+    return paths.find((path) => path.id === selector)
+  }
+  const name = selector.toLowerCase()
+  return paths.find((path) => path.name.toLowerCase() === name)
 }
 
 export function currentTimeStamp(): number {
